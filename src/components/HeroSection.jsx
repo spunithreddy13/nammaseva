@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { SCHEMES } from '../data/schemes'
 import './HeroSection.css'
 
 const HeroSection = () => {
@@ -32,15 +33,15 @@ const HeroSection = () => {
 
   const badges = [
     { icon: '🏛️', text: 'Central & State' },
-    { icon: '📋', text: '22+ Verified Schemes' },
+    { icon: '📋', text: `${SCHEMES.length} Verified Schemes` },
     { icon: '⚡', text: 'Instant Match' },
   ]
 
   const floatingCards = [
-    { icon: '🎓', title: 'Education', schemes: '9 Schemes', color: '#4F46E5' },
-    { icon: '💼', title: 'Business', schemes: '4 Schemes', color: '#EA580C' },
-    { icon: '🌾', title: 'Agriculture', schemes: '3 Schemes', color: '#D97706' },
-    { icon: '🏥', title: 'Healthcare', schemes: '2 Schemes', color: '#059669' },
+    { icon: '🎓', title: 'Education', schemes: `${SCHEMES.filter(s => s.category === 'Education').length} Schemes`, color: '#4F46E5' },
+    { icon: '💼', title: 'Business', schemes: `${SCHEMES.filter(s => s.category === 'Business').length} Schemes`, color: '#EA580C' },
+    { icon: '🌾', title: 'Agriculture', schemes: `${SCHEMES.filter(s => s.category === 'Agriculture').length} Schemes`, color: '#D97706' },
+    { icon: '🏥', title: 'Healthcare', schemes: `${SCHEMES.filter(s => s.category === 'Healthcare').length} Schemes`, color: '#059669' },
   ]
 
   return (

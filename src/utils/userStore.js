@@ -542,6 +542,26 @@ const SCHEME_CRITERIA = {
     castes: ['SC (Scheduled Caste)', 'ST (Scheduled Tribe)'],
     interests: ['education'],
   },
+  13: { // Karnataka SSP Post-Matric & Vidyasiri Scholarship
+    occupations: ['student'],
+    states: ['Karnataka'],
+    castes: null,
+    incomeMax: '₹2.5 – 5 Lakhs per year',
+    interests: ['education'],
+  },
+  14: { // PM Vidyalaxmi Education Loan Scheme
+    occupations: ['student'],
+    states: null,
+    castes: null,
+    incomeMax: '₹5 – 8 Lakhs per year',
+    interests: ['education'],
+  },
+  15: { // Karnataka Yuva Nidhi
+    occupations: ['student', 'unemployed'],
+    states: ['Karnataka'],
+    castes: null,
+    interests: ['education', 'skill'],
+  },
   // ── Private Schemes ──
   101: { occupations: ['farmer'], states: null, castes: null, interests: ['agriculture'] }, // SBI KCC
   102: { occupations: ['business', 'other', 'daily'], states: null, castes: null, interests: ['business'] }, // HDFC MSME
