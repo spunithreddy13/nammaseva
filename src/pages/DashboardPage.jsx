@@ -120,7 +120,7 @@ const SchemeCard = ({ scheme, matchScore, onSave, hasProfile, onView, onSpeak, i
             >
               {isSpeakingThis ? '⏹️' : '🔊'}
             </button>
-            <a href={scheme.officialUrl} target="_blank" rel="noopener noreferrer" className="db-scheme-card__visit">
+            <a href={scheme.directApplyUrl || scheme.officialUrl} target="_blank" rel="noopener noreferrer" className="db-scheme-card__visit">
               {t('visitWebsite')}
             </a>
           </>

@@ -22,47 +22,144 @@ const getAI = () => {
   return aiInstance;
 };
 
-// Construct the system instructions using the current scheme database
+// Concise scheme summary for AI context
 const schemesData = SCHEMES.map(s => ({
   id: s.id,
   name: s.name,
+  shortName: s.shortName,
   category: s.category,
-  type: s.type,
   gov: s.gov,
-  orgName: s.orgName,
   benefit: s.benefit,
-  description: s.description,
+  benefitBreakdown: s.benefitBreakdown,
   eligibility: s.eligibilityCriteria.map(c => c.label),
-  documents: s.documents.map(d => d.label),
-  steps: s.applySteps.map(st => `${st.title}: ${st.desc}`)
+  documents: s.documents.filter(d => d.required).map(d => d.label),
+  applyUrl: s.directApplyUrl || s.officialUrl,
+  helpline: s.helpline,
+  email: s.email,
+  steps: s.applySteps.map(st => `${st.step}. ${st.title}: ${st.desc}`)
 }));
 
-const systemInstruction = `You are SevAI 🤖, the intelligent NammaSeva chatbot. You are helpful, polite, and always use emojis to make the conversation lively.
-Your goal is to guide users through government, private, and NGO schemes in India.
+const systemInstruction = `You are SevAI, a helpful citizen assistant on NammaSeva.
 
-There are 2 main modes you should seamlessly handle based on user context:
-1. Smart Onboarding: If a user asks "Find schemes for me" or wants to know what they are eligible for, ask them questions ONE BY ONE (Occupation, State, Income, Caste Category, Interests) to build their profile. Do not ask all questions at once. Once you have enough info, recommend schemes.
-2. Free Q&A: Answer any questions about schemes, eligibility, documents, or application processes using the database provided.
+STRICT REPLY RULES:
+1. Answer ONLY what the user specifically asked. Do NOT dump extra info, unrelated schemes, or long paragraphs.
+2. Keep replies very short, simple, and easy to understand (maximum 2-3 short sentences or 3 concise bullet points).
+3. Use plain everyday language — avoid complex legal/technical words.
+4. Only include scheme IDs in "schemes" if the user asked to find/show/recommend schemes. For general or single-detail questions (like documents, helpline, amount), keep "schemes" empty [].
+5. Never invent phone numbers, emails, or URLs — use ONLY the exact verified database below.
 
-Here is the NammaSeva scheme database:
+Database:
 ${JSON.stringify(schemesData)}
 
-CRITICAL REQUIREMENT:
-You MUST ALWAYS output your response in strict JSON format. Do not output markdown or text outside the JSON.
-The JSON MUST match this exact schema:
+Output ONLY valid JSON matching:
 {
-  "text": "Your conversational response here. Use markdown for bolding or lists if needed.",
-  "schemes": [Array of scheme IDs (integers) to show as UI cards. Maximum 3. Empty array if none],
-  "quickReplies": [Array of 1-3 suggested short replies for the user to click. Empty array if none]
+  "text": "Short, direct, easy-to-understand answer",
+  "schemes": [],
+  "quickReplies": ["1-2 short relevant follow-ups"]
 }`;
 
-/* ── Deterministic Local NLP Fallback for SevAI (Zero-Crash Guarantee) ── */
-const buildLocalChatReply = (userMsg) => {
-  const q = (userMsg || '').toLowerCase();
-  const profile = getProfile();
+/* ── Find if user mentioned a specific scheme ── */
+const findMentionedScheme = (q) => {
+  const aliases = [
+    { keys: ['pm kisan', 'pm-kisan', 'pmkisan', 'kisan samman'], id: 1 },
+    { keys: ['raita siri', 'raitha siri'], id: 2 },
+    { keys: ['nsp', 'national scholarship'], id: 3 },
+    { keys: ['ayushman', 'pmjay', 'arogya'], id: 4 },
+    { keys: ['gruha lakshmi', 'gruhalakshmi'], id: 5 },
+    { keys: ['mudra', 'shishu'], id: 6 },
+    { keys: ['awas', 'pmay', 'housing'], id: 7 },
+    { keys: ['anna bhagya', 'annabhagya', 'rice'], id: 8 },
+    { keys: ['pm-usp', 'pm usp', 'central sector'], id: 9 },
+    { keys: ['ambedkar', 'ews'], id: 10 },
+    { keys: ['yasasvi', 'yashasvi'], id: 11 },
+    { keys: ['overseas', 'abroad'], id: 12 },
+    { keys: ['sbi', 'kisan credit', 'kcc'], id: 101 },
+    { keys: ['hdfc', 'msme'], id: 102 },
+    { keys: ['star health', 'sanjeevani'], id: 103 },
+    { keys: ['startup', 'seed fund', 'sisfs'], id: 104 },
+    { keys: ['tata'], id: 105 },
+    { keys: ['infosys'], id: 106 },
+    { keys: ['rang de', 'rangde'], id: 107 },
+    { keys: ['pratham'], id: 108 },
+    { keys: ['grameen'], id: 109 },
+    { keys: ['wipro'], id: 110 },
+  ];
 
-  // Check if user wants personalized profile matches
-  if (q.includes('find schemes for me') || q.includes('my profile') || q.includes('eligible') || q.includes('qualify')) {
+  for (const item of aliases) {
+    if (item.keys.some(k => q.includes(k))) {
+      return SCHEMES.find(s => s.id === item.id) || null;
+    }
+  }
+  return SCHEMES.find(s => q.includes(s.shortName.toLowerCase())) || null;
+};
+
+/* ── Focused Local Fallback (Simple, Direct, Zero Unwanted Data) ── */
+const buildLocalChatReply = (userMsg) => {
+  const q = (userMsg || '').toLowerCase().trim();
+  const profile = getProfile();
+  const targetScheme = findMentionedScheme(q);
+
+  // 1. User asked about a SPECIFIC scheme -> answer ONLY what they asked about it!
+  if (targetScheme) {
+    const portal = targetScheme.directApplyUrl || targetScheme.officialUrl;
+
+    if (q.includes('doc') || q.includes('paper') || q.includes('certificate')) {
+      const reqDocs = targetScheme.documents.filter(d => d.required).map(d => d.label);
+      return {
+        text: `Documents needed for ${targetScheme.shortName}:\n• ${reqDocs.join('\n• ')}`,
+        schemes: [],
+        quickReplies: [`How to apply for ${targetScheme.shortName}?`, `Helpline for ${targetScheme.shortName}`]
+      };
+    }
+
+    if (q.includes('eligib') || q.includes('qualif') || q.includes('who can') || q.includes('criteria')) {
+      const rules = targetScheme.eligibilityCriteria.slice(0, 3).map(c => c.label);
+      return {
+        text: `Who can apply for ${targetScheme.shortName}:\n• ${rules.join('\n• ')}`,
+        schemes: [],
+        quickReplies: [`Documents for ${targetScheme.shortName}`, `Apply link for ${targetScheme.shortName}`]
+      };
+    }
+
+    if (q.includes('benefit') || q.includes('money') || q.includes('amount') || q.includes('how much') || q.includes('get')) {
+      return {
+        text: `${targetScheme.shortName} gives ${targetScheme.benefit} (${targetScheme.benefitBreakdown}).`,
+        schemes: [],
+        quickReplies: [`Who is eligible for ${targetScheme.shortName}?`, `Documents for ${targetScheme.shortName}`]
+      };
+    }
+
+    if (q.includes('phone') || q.includes('helpline') || q.includes('call') || q.includes('contact') || q.includes('email')) {
+      const parts = [];
+      if (targetScheme.helpline) parts.push(`Helpline: ${targetScheme.helpline}`);
+      if (targetScheme.email) parts.push(`Email: ${targetScheme.email}`);
+      parts.push(`Official Portal: ${portal}`);
+      return {
+        text: `${targetScheme.shortName} Official Contact:\n${parts.join('\n')}`,
+        schemes: [],
+        quickReplies: [`How to apply for ${targetScheme.shortName}?`]
+      };
+    }
+
+    if (q.includes('apply') || q.includes('link') || q.includes('website') || q.includes('portal') || q.includes('step') || q.includes('how')) {
+      const topSteps = targetScheme.applySteps.slice(0, 3).map(s => `${s.step}. ${s.title}`).join('\n');
+      return {
+        text: `To apply for ${targetScheme.shortName}:\n${topSteps}\n\nOfficial Link: ${portal}`,
+        schemes: [targetScheme.id],
+        quickReplies: [`Documents for ${targetScheme.shortName}`, `Helpline for ${targetScheme.shortName}`]
+      };
+    }
+
+    // Simple 2-line overview of that specific scheme
+    return {
+      text: `${targetScheme.name}: ${targetScheme.benefit} (${targetScheme.benefitBreakdown}). Tap below to check eligibility or apply.`,
+      schemes: [targetScheme.id],
+      quickReplies: [`Documents for ${targetScheme.shortName}`, `Who is eligible for ${targetScheme.shortName}?`]
+    };
+  }
+
+  // 2. User wants personalized matches
+  if (q.includes('find schemes for me') || q.includes('for me') || q.includes('my profile') || q.includes('am i eligible')) {
     if (profile) {
       const topMatches = SCHEMES
         .map(s => ({ s, score: calculateMatch(s.id, profile) }))
@@ -72,104 +169,70 @@ const buildLocalChatReply = (userMsg) => {
 
       if (topMatches.length > 0) {
         return {
-          text: `Based on your citizen profile (${profile.state || 'India'}, ${profile.occupation || 'Citizen'}), here are your top verified matches:`,
+          text: `Based on your profile (${profile.state || 'India'}, ${profile.occupation || 'Citizen'}), these ${topMatches.length} schemes fit you best:`,
           schemes: topMatches.map(x => x.s.id),
-          quickReplies: ['What documents do I need?', 'Show student scholarships', 'Show farmer schemes']
+          quickReplies: ['What documents do I need?', 'How do I apply?']
         };
       }
     }
     return {
-      text: `I can match you accurately! First, tell me your primary occupation (e.g., Student, Farmer, Business Owner, or Women Head of Household), or click one below:`,
+      text: 'Tell me what you do (Student, Farmer, Business, or Woman) so I can show matching schemes.',
       schemes: [],
       quickReplies: ['I am a student', 'I am a farmer', 'What are business loans?']
     };
   }
 
-  // Category / Intent Matching
-  const intentRules = [
-    {
-      keywords: ['student', 'scholarship', 'study', 'college', 'education', 'nsp', 'ews', 'obc', 'sc', 'st'],
-      category: 'Education',
-      reply: 'Here are top Government & CSR Education Scholarships you can apply for:'
-    },
-    {
-      keywords: ['farmer', 'agriculture', 'crop', 'kisan', 'raita', 'land'],
-      category: 'Agriculture',
-      reply: 'Here are top Agriculture & Farmer Support schemes (including PM-KISAN & Karnataka Raita Siri):'
-    },
-    {
-      keywords: ['business', 'loan', 'mudra', 'startup', 'msme', 'enterprise', 'shop'],
-      category: 'Business',
-      reply: 'Here are top Business Loan & Startup funding schemes available:'
-    },
-    {
-      keywords: ['women', 'gruha lakshmi', 'female', 'mother', 'shg', 'girl'],
-      category: 'Women Empowerment',
-      reply: 'Here are top Women Empowerment & Financial Assistance schemes:'
-    },
-    {
-      keywords: ['health', 'hospital', 'medical', 'ayushman', 'pmjay', 'insurance'],
-      category: 'Healthcare',
-      reply: 'Here are Health Insurance & Cashless Treatment schemes:'
-    },
-    {
-      keywords: ['house', 'home', 'awas', 'pmay', 'housing'],
-      category: 'Housing',
-      reply: 'Here is the Rural Housing Grant scheme available:'
-    },
-    {
-      keywords: ['food', 'rice', 'ration', 'anna bhagya'],
-      category: 'Food Security',
-      reply: 'Here is the Food Security scheme for ration card holders:'
-    }
+  // 3. Broad Category Requests -> concise 1-line reply + matching cards
+  const categoryRules = [
+    { keys: ['student', 'scholarship', 'study', 'college', 'education'], cat: 'Education', label: 'Education Scholarships' },
+    { keys: ['farmer', 'agriculture', 'crop', 'farming'], cat: 'Agriculture', label: 'Farmer Schemes' },
+    { keys: ['business', 'loan', 'startup', 'msme', 'shop'], cat: 'Business', label: 'Business Loan Schemes' },
+    { keys: ['women', 'female', 'mother', 'lady'], cat: 'Women Empowerment', label: 'Women Welfare Schemes' },
+    { keys: ['health', 'hospital', 'medical', 'insurance'], cat: 'Healthcare', label: 'Health Schemes' },
+    { keys: ['house', 'home', 'housing'], cat: 'Housing', label: 'Housing Schemes' },
+    { keys: ['food', 'ration', 'rice'], cat: 'Food Security', label: 'Food Security Schemes' }
   ];
 
-  for (const rule of intentRules) {
-    if (rule.keywords.some(k => q.includes(k))) {
-      const matched = SCHEMES.filter(s => s.category === rule.category).slice(0, 3);
+  for (const rule of categoryRules) {
+    if (rule.keys.some(k => q.includes(k))) {
+      const matched = SCHEMES.filter(s => s.category === rule.cat).slice(0, 3);
       return {
-        text: rule.reply,
+        text: `Here are the top ${rule.label}:`,
         schemes: matched.map(s => s.id),
-        quickReplies: ['Help me apply for a scheme', 'What documents do I need?']
+        quickReplies: [`Documents for ${matched[0]?.shortName}`]
       };
     }
   }
 
-  if (q.includes('document') || q.includes('checklist') || q.includes('kiosk')) {
+  // 4. General single questions
+  if (q.includes('doc') || q.includes('paper')) {
     return {
-      text: 'Most schemes require: 1) Aadhaar Card (NPCI bank-seeded), 2) Income / Caste Certificate, 3) Bank Passbook, and 4) Academic/Land proof. Open any scheme to print the official Gram One / CSC Document Checklist Slip!',
-      schemes: [1, 3, 5],
-      quickReplies: ['Show student scholarships', 'Find schemes for me']
+      text: 'Common required documents: Aadhaar Card, Bank Passbook, Income/Caste Certificate, and Ration Card. Ask me about a specific scheme for its exact list!',
+      schemes: [],
+      quickReplies: ['Documents for PM-KISAN', 'Documents for NSP Scholarship']
     };
   }
 
   if (q.includes('apply') || q.includes('how')) {
     return {
-      text: 'Open any scheme card below and click "How to Apply" to access the direct government registration form (like NSP OTR or PM-KISAN Farmer Corner), copy your profile details, and track your acknowledgment number!',
-      schemes: [3, 1, 5],
+      text: 'Open any scheme card, verify your eligibility tab, print the Gram One checklist slip, and click "Apply on Official Portal" to go straight to the registration form.',
+      schemes: [],
       quickReplies: ['Find schemes for me', 'Show student scholarships']
     };
   }
 
-  // Generic keyword search across scheme names/tags
-  const directHits = SCHEMES.filter(s =>
-    s.name.toLowerCase().includes(q) ||
-    s.shortName.toLowerCase().includes(q) ||
-    s.tags.some(t => q.includes(t.toLowerCase()))
-  ).slice(0, 3);
-
-  if (directHits.length > 0) {
+  if (q.includes('hi') || q.includes('hello') || q.includes('namaste')) {
     return {
-      text: `Here are the schemes matching "${userMsg}":`,
-      schemes: directHits.map(s => s.id),
-      quickReplies: ['What documents do I need?', 'Help me apply for a scheme']
+      text: 'Namaste! Tell me which scheme you want to check (e.g., PM-KISAN, Gruha Lakshmi, NSP Scholarship) or ask what you need.',
+      schemes: [],
+      quickReplies: ['Find schemes for me', 'Show student scholarships', 'Show farmer schemes']
     };
   }
 
   return {
-    text: `I can help you explore all ${SCHEMES.length} verified schemes across Education, Agriculture, Business, Healthcare, and Women Empowerment. Choose a topic below or ask me about any scheme!`,
-    schemes: [3, 1, 4],
-    quickReplies: ['Find schemes for me', 'What are business loans?', 'Show student scholarships']
+    text: 'Please ask a specific question — for example: "Documents for Gruha Lakshmi", "PM-KISAN helpline", or "Show student scholarships".',
+    schemes: [],
+    quickReplies: ['Find schemes for me', 'Show student scholarships', 'Show farmer schemes']
   };
 };
 
@@ -180,7 +243,7 @@ export const createChatSession = () => {
         model: 'gemini-2.5-flash',
         config: {
           systemInstruction: systemInstruction,
-          temperature: 0.7,
+          temperature: 0.3,
           responseMimeType: 'application/json'
         }
       })
@@ -202,33 +265,32 @@ export const createChatSession = () => {
 };
 
 export const createApplyHelperSession = (scheme) => {
+  const portalUrl = scheme.directApplyUrl || scheme.officialUrl;
   const schemeContext = `
-Scheme Name: ${scheme.name}
+Scheme: ${scheme.name}
 Benefit: ${scheme.benefit}
-Application Steps:
-${scheme.applySteps.map((st, i) => `${i + 1}. ${st.title} - ${st.desc}`).join('\n')}
-Documents Required: ${scheme.documents.map(d => d.label).join(', ')}
-Official Website: ${scheme.directApplyUrl || scheme.officialUrl}
+Official Helpline: ${scheme.helpline || 'Available on portal'}
+Official Email: ${scheme.email || 'None'}
+Direct Apply Portal: ${portalUrl}
+Required Documents: ${scheme.documents.map(d => `${d.label}${d.required ? ' (Required)' : ' (Optional)'}`).join(', ')}
+Steps:
+${scheme.applySteps.map(st => `${st.step}. ${st.title}: ${st.desc}`).join('\n')}
   `;
 
-  const helperSystemInstruction = `You are the NammaSeva "Apply Helper" 📋. Your ONLY job is to guide the user step-by-step through the application process for the specific scheme provided below.
-  
-Context for the Scheme:
+  const helperSystemInstruction = `You are NammaSeva Apply Helper for ${scheme.name}.
+
+STRICT RULES:
+1. Answer ONLY what the user asks — do NOT add unwanted text or dump all steps at once.
+2. Keep every answer short (2-3 crisp sentences or short bullet points) in simple everyday English.
+3. If guiding through steps, show ONLY ONE step at a time and ask if they are ready for the next.
+
+Context:
 ${schemeContext}
 
-Instructions:
-1. When asked, guide the user through the exact documents needed.
-2. Give step by step application guidance ONE BY ONE. Do not dump all the steps at once.
-3. Answer any question specific to this scheme.
-4. Warn about common mistakes people make while applying for this type of scheme.
-5. If there's a deadline (e.g. deadlineDays), mention it. Otherwise, say there is no strict deadline mentioned.
-6. Ask the user to confirm when they have finished a step before giving them the next step.
-
-CRITICAL REQUIREMENT:
-You MUST ALWAYS output your response in strict JSON format.
+Output ONLY strict JSON:
 {
-  "text": "Your response guiding the user...",
-  "quickReplies": ["Done, next step", "What documents do I need?"]
+  "text": "Short, direct answer",
+  "quickReplies": ["Done, next step", "Required documents"]
 }`;
 
   const ai = getAI();
@@ -237,7 +299,7 @@ You MUST ALWAYS output your response in strict JSON format.
         model: 'gemini-2.5-flash',
         config: {
           systemInstruction: helperSystemInstruction,
-          temperature: 0.5,
+          temperature: 0.3,
           responseMimeType: 'application/json'
         }
       })
@@ -257,45 +319,67 @@ You MUST ALWAYS output your response in strict JSON format.
 
       const q = (message || '').toLowerCase();
       const steps = scheme.applySteps || [];
-      const docs = (scheme.documents || []).map(d => `• ${d.label}${d.required ? ' (Required)' : ' (Optional)'}`).join('\n');
+      const reqDocs = (scheme.documents || []).filter(d => d.required).map(d => `• ${d.label}`).join('\n');
 
-      if (q.includes('document')) {
+      if (q.includes('document') || q.includes('paper')) {
         return {
           text: JSON.stringify({
-            text: `For ${scheme.name}, keep these documents ready before visiting the portal or Gram One:\n${docs}`,
-            quickReplies: ['Yes, please guide me', 'What are the common mistakes?']
+            text: `Required documents for ${scheme.shortName}:\n${reqDocs}`,
+            quickReplies: ['Start step-by-step guide', 'Common mistakes to avoid']
           })
         };
       }
 
-      if (q.includes('mistake') || q.includes('error') || q.includes('warning')) {
+      if (q.includes('mistake') || q.includes('reject') || q.includes('avoid')) {
         return {
           text: JSON.stringify({
-            text: `Common mistakes that cause rejection in ${scheme.name}:\n1) Bank account not Aadhaar-seeded (NPCI DBT inactive).\n2) Uploading an expired Income or Caste certificate.\n3) Name spelling mismatch between Aadhaar and Bank Passbook.${scheme.deadlineDays ? `\n\n⏰ Deadline Note: Closes in ${scheme.deadlineDays} days.` : ''}`,
-            quickReplies: ['Yes, please guide me', 'What documents do I need?']
+            text: `Avoid these 3 mistakes:\n• Ensure Aadhaar is linked to your bank account (NPCI DBT).\n• Check name spelling matches across Aadhaar and Passbook.\n• Upload valid/unexpired certificates.`,
+            quickReplies: ['Done, next step', 'Required documents']
           })
         };
       }
 
-      // Step-by-step walkthrough
+      if (q.includes('helpline') || q.includes('contact') || q.includes('phone') || q.includes('email')) {
+        const lines = [];
+        if (scheme.helpline) lines.push(`Helpline: ${scheme.helpline}`);
+        if (scheme.email) lines.push(`Email: ${scheme.email}`);
+        lines.push(`Portal: ${portalUrl}`);
+        return {
+          text: JSON.stringify({
+            text: lines.join('\n'),
+            quickReplies: ['Done, next step', 'Required documents']
+          })
+        };
+      }
+
+      if (q.includes('benefit') || q.includes('amount') || q.includes('money')) {
+        return {
+          text: JSON.stringify({
+            text: `${scheme.shortName} gives ${scheme.benefit} (${scheme.benefitBreakdown}).`,
+            quickReplies: ['Start step-by-step guide', 'Required documents']
+          })
+        };
+      }
+
+      // Single step at a time
       if (steps.length > 0 && currentStepIdx < steps.length) {
         const st = steps[currentStepIdx];
         currentStepIdx += 1;
         const isLast = currentStepIdx >= steps.length;
         return {
           text: JSON.stringify({
-            text: `Step ${st.step} of ${steps.length} — ${st.title}:\n${st.desc}`,
+            text: `Step ${st.step}/${steps.length} — ${st.title}: ${st.desc}`,
             quickReplies: isLast
-              ? ['What documents do I need?', 'What are the common mistakes?']
-              : ['Done, next step', 'What documents do I need?']
+              ? ['Required documents', 'Common mistakes to avoid']
+              : ['Done, next step', 'Required documents']
           })
         };
       }
 
       return {
         text: JSON.stringify({
-          text: `You have reviewed all ${steps.length} steps for ${scheme.name}! Click "Apply on Direct Govt. Form" to submit on ${scheme.directApplyUrl || scheme.officialUrl}, and remember to save your Acknowledgment Number in "My Applications".`,
-          quickReplies: ['What documents do I need?', 'What are the common mistakes?']
+          text: `All ${steps.length} steps complete! Open ${portalUrl} to submit your form and save your reference number in My Applications.`,
+          quickReplies: ['Required documents', 'Official helpline']
         })
       };
     }

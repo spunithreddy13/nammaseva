@@ -370,20 +370,26 @@ const SchemeDetailPage = () => {
                 <div className="sdp-contact-card__items">
                   {scheme.helpline && (
                     <div className="sdp-contact-item">
-                      <span className="sdp-contact-item__label">Helpline</span>
+                      <span className="sdp-contact-item__label">Official Helpline</span>
                       <a href={`tel:${scheme.helpline}`} className="sdp-contact-item__val">{scheme.helpline}</a>
+                    </div>
+                  )}
+                  {scheme.whatsappSupport && (
+                    <div className="sdp-contact-item">
+                      <span className="sdp-contact-item__label">SMS / WhatsApp Support</span>
+                      <a href={`tel:${scheme.whatsappSupport}`} className="sdp-contact-item__val">{scheme.whatsappSupport}</a>
                     </div>
                   )}
                   {scheme.email && (
                     <div className="sdp-contact-item">
-                      <span className="sdp-contact-item__label">Email</span>
+                      <span className="sdp-contact-item__label">Official Email</span>
                       <a href={`mailto:${scheme.email}`} className="sdp-contact-item__val">{scheme.email}</a>
                     </div>
                   )}
                   <div className="sdp-contact-item">
-                    <span className="sdp-contact-item__label">Official Website</span>
-                    <a href={scheme.officialUrl} target="_blank" rel="noopener noreferrer" className="sdp-contact-item__val sdp-contact-item__val--link">
-                      {scheme.officialUrl.replace('https://', '')} ↗
+                    <span className="sdp-contact-item__label">{scheme.directApplyUrl ? 'Official Application Portal' : 'Official Website'}</span>
+                    <a href={targetApplyUrl} target="_blank" rel="noopener noreferrer" className="sdp-contact-item__val sdp-contact-item__val--link">
+                      {targetApplyUrl.replace('https://', '').replace(/\/$/, '')} ↗
                     </a>
                   </div>
                 </div>
@@ -826,7 +832,12 @@ const SchemeDetailPage = () => {
               <div className="sdp-info-row"><span>Category</span><strong>{scheme.category}</strong></div>
               <div className="sdp-info-row"><span>Benefit</span><strong>{scheme.benefit}</strong></div>
               <div className="sdp-info-row"><span>Since</span><strong>{scheme.launchedYear}</strong></div>
-              <div className="sdp-info-row"><span>Helpline</span><strong><a href={`tel:${scheme.helpline}`}>{scheme.helpline}</a></strong></div>
+              {scheme.helpline && (
+                <div className="sdp-info-row"><span>Helpline</span><strong><a href={`tel:${scheme.helpline}`}>{scheme.helpline}</a></strong></div>
+              )}
+              {scheme.email && (
+                <div className="sdp-info-row"><span>Email</span><strong><a href={`mailto:${scheme.email}`}>{scheme.email}</a></strong></div>
+              )}
             </div>
           </div>
         </div>

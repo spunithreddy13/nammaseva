@@ -81,7 +81,7 @@ export const SCHEMES = [
       { step: 4, title: 'Submit Documents', desc: 'Upload RTC copy, Aadhaar, and bank passbook at the centre or online.' },
       { step: 5, title: 'Verification & Benefit', desc: 'Officials verify land records. Approved applicants receive ₹5000 before each cropping season.' },
     ],
-    similarSchemeIds: [1, 4, 8], helpline: '1800-425-1515', email: 'helpdesk@raitamitra.karnataka.gov.in',
+    similarSchemeIds: [1, 4, 8], helpline: '1800-425-3553', email: 'agricommr.kar@nic.in',
   },
   {
     id: 3, type: 'govt',
@@ -158,7 +158,7 @@ export const SCHEMES = [
       { step: 4, title: 'Biometric Verification', desc: 'Your Aadhaar biometric will be verified to confirm your PMJAY eligibility.' },
       { step: 5, title: 'Cashless Treatment', desc: 'Once approved, receive completely cashless treatment — no payment needed.' },
     ],
-    similarSchemeIds: [1, 3, 7], helpline: '14555', email: 'support@pmjay.gov.in',
+    similarSchemeIds: [1, 3, 7], helpline: '14555', email: 'webmaster-pmjay@nha.gov.in',
   },
   {
     id: 5, type: 'govt',
@@ -195,7 +195,7 @@ export const SCHEMES = [
       { step: 4, title: 'Upload Documents', desc: 'Upload Aadhaar, ration card, bank passbook, and residence proof.' },
       { step: 5, title: 'Verification', desc: 'Revenue officials verify details. Once approved, ₹2000 credited every month.' },
     ],
-    similarSchemeIds: [2, 4, 8], helpline: '080-22230282', email: 'gruhalakshmi@karnataka.gov.in',
+    similarSchemeIds: [2, 4, 8], helpline: '1902', whatsappSupport: '8147500500', email: null,
   },
   {
     id: 6, type: 'govt',
@@ -230,7 +230,7 @@ export const SCHEMES = [
       { step: 3, title: 'Submit KYC Documents', desc: 'Submit Aadhaar, PAN, photographs, and business description along with the form.' },
       { step: 4, title: 'Loan Disbursement', desc: 'Once approved, loan amount is credited to your bank account or given as a MUDRA card.' },
     ],
-    similarSchemeIds: [1, 3, 104], helpline: '1800-180-1111', email: 'info@mudra.org.in',
+    similarSchemeIds: [1, 3, 104], helpline: '1800-180-1111', email: 'help@mudra.org.in',
   },
   {
     id: 7, type: 'govt',
@@ -295,7 +295,7 @@ export const SCHEMES = [
       { step: 3, title: 'Biometric Authentication', desc: 'Place your finger on the PoS device for Aadhaar biometric verification.' },
       { step: 4, title: 'Collect Free Rice', desc: 'Collect 10 kg rice per family member free of cost every month.' },
     ],
-    similarSchemeIds: [2, 5, 7], helpline: '1967', email: 'fcsca@karnataka.gov.in',
+    similarSchemeIds: [2, 5, 7], helpline: '1967', email: 'foodcom-ka@nic.in',
   },
   {
     id: 9, type: 'govt',
@@ -366,7 +366,7 @@ export const SCHEMES = [
       { step: 2, title: 'Upload EWS Certificate', desc: 'Provide valid EWS certificate issued by Tehsildar / Revenue Officer.' },
       { step: 3, title: 'Verification', desc: 'Institution verifies enrollment and forwards to District Welfare Officer.' },
     ],
-    similarSchemeIds: [3, 9, 106], helpline: '1800-11-0031', email: 'support-socialjustice@gov.in',
+    similarSchemeIds: [3, 9, 106], helpline: '011-23357625', email: 'dir.daf-msje@gov.in',
   },
   {
     id: 11, type: 'govt',
@@ -379,7 +379,9 @@ export const SCHEMES = [
     benefit: '₹75,000 – ₹1,25,000/year', benefitBreakdown: '₹75,000 for Class 9-10 / ₹1,25,000 for Class 11-12 & College',
     benefitType: 'Top Class School / College Scholarship',
     description: 'PM Young Achievers Scholarship Award Scheme for Vibrant India (YASASVI) offers high-value scholarships to OBC, EBC, and DNT students studying in top identified schools and colleges across India.',
-    officialUrl: 'https://yet.nta.ac.in',
+    officialUrl: 'https://scholarships.gov.in',
+    directApplyUrl: 'https://scholarships.gov.in/otrapplication/#/login-page',
+    directApplyLabel: 'NSP OTR Student Registration Form',
     deadline: '2025-08-15', deadlineDays: 75,
     tags: ['OBC', 'EBC', 'Top Class Education', 'School & College'],
     eligibilityCriteria: [
@@ -394,11 +396,11 @@ export const SCHEMES = [
       { id: 'd4', label: 'School / College ID Card', required: true },
     ],
     applySteps: [
-      { step: 1, title: 'Register on NTA YASASVI Portal', desc: 'Visit yet.nta.ac.in and complete initial registration.' },
+      { step: 1, title: 'Register on National Scholarship Portal (NSP)', desc: 'Visit scholarships.gov.in/otrapplication and generate your 14-digit OTR ID.' },
       { step: 2, title: 'Upload Category Certificate', desc: 'Upload valid OBC certificate issued by competent authority.' },
       { step: 3, title: 'Direct Benefit Transfer', desc: 'Scholarship amount directly credited to beneficiary bank account.' },
     ],
-    similarSchemeIds: [3, 9, 110], helpline: '011-40759000', email: 'yasasvi@nta.ac.in',
+    similarSchemeIds: [3, 9, 110], helpline: '0120-6619540', email: 'helpdesk@nsp.gov.in',
   },
   {
     id: 12, type: 'govt',
@@ -431,7 +433,7 @@ export const SCHEMES = [
       { step: 2, title: 'Screening & Interview', desc: 'Shortlisted candidates interviewed by National Selection Committee.' },
       { step: 3, title: 'Grant Sanction & Visa', desc: 'Sanction letter issued to Indian Embassy in destination country.' },
     ],
-    similarSchemeIds: [3, 9, 105], helpline: '011-23386317', email: 'nos-msje@gov.in',
+    similarSchemeIds: [3, 9, 105], helpline: '011-23384023', email: 'so-nos-msje@gov.in',
   },
 
   /* ─────────────────── PRIVATE SCHEMES ─────────────────── */
@@ -470,7 +472,7 @@ export const SCHEMES = [
       { step: 4, title: 'Bank Verification', desc: 'Bank officials verify your land holdings and credit history.' },
       { step: 5, title: 'Card Issuance', desc: 'KCC issued within 2 weeks. Use for crop expenses. Repay after harvest.' },
     ],
-    similarSchemeIds: [1, 2, 6], helpline: '1800-11-2211', email: 'agri@sbi.co.in',
+    similarSchemeIds: [1, 2, 6], helpline: '1800-11-2211', email: 'customercare@sbi.co.in',
   },
   {
     id: 102, type: 'private',
@@ -507,7 +509,7 @@ export const SCHEMES = [
       { step: 4, title: 'Bank Assessment', desc: 'HDFC Bank evaluates creditworthiness and business viability.' },
       { step: 5, title: 'Disbursement', desc: 'Loan sanctioned within 7 working days and disbursed to your account.' },
     ],
-    similarSchemeIds: [6, 104, 107], helpline: '1860-267-6161', email: 'sme@hdfcbank.com',
+    similarSchemeIds: [6, 104, 107], helpline: '1800-2600', email: 'enetbanking.support@hdfcbank.com',
   },
   {
     id: 103, type: 'private',
@@ -578,7 +580,7 @@ export const SCHEMES = [
       { step: 4, title: 'Due Diligence by Incubator', desc: 'Incubator reviews your application and may invite for a presentation.' },
       { step: 5, title: 'Fund Disbursement', desc: 'If selected, receive seed grant or convertible debenture within 30 days.' },
     ],
-    similarSchemeIds: [6, 102, 107], helpline: '1800-115-565', email: 'sisfs@startupindia.gov.in',
+    similarSchemeIds: [6, 102, 107], helpline: '1800-115-565', email: 'startupindiahub@investindia.org.in',
   },
 
   /* ─────────────────── NGO SCHEMES ─────────────────── */
@@ -617,7 +619,7 @@ export const SCHEMES = [
       { step: 4, title: 'Upload Documents', desc: 'Upload marksheets, income certificate, and enrollment proof.' },
       { step: 5, title: 'Selection Interview', desc: 'Shortlisted students attend a virtual/in-person interview with Tata Trusts panel.' },
     ],
-    similarSchemeIds: [3, 106, 108], helpline: '011-43395555', email: 'scholarship@buddy4study.com',
+    similarSchemeIds: [3, 106, 108], helpline: '+91-22-6665-8282', email: 'info@buddy4study.com',
   },
   {
     id: 106, type: 'ngo',
@@ -654,7 +656,7 @@ export const SCHEMES = [
       { step: 4, title: 'Document Verification', desc: 'Upload all required documents for background verification.' },
       { step: 5, title: 'Interview & Selection', desc: 'Shortlisted candidates are interviewed. Results announced within 60 days.' },
     ],
-    similarSchemeIds: [3, 105, 108], helpline: '080-28520261', email: 'foundation@infosys.com',
+    similarSchemeIds: [3, 105, 108], helpline: '+91-80-2653-4653', email: 'foundation@infosys.com',
   },
   {
     id: 107, type: 'ngo',
@@ -690,7 +692,7 @@ export const SCHEMES = [
       { step: 4, title: 'Profile Listed', desc: 'Your borrower profile is listed on the platform for social investors to fund.' },
       { step: 5, title: 'Funds Received', desc: 'Once fully funded, loan amount transferred to your bank account within 7 days.' },
     ],
-    similarSchemeIds: [5, 6, 104], helpline: '+91-80-4153-3583', email: 'borrower@rangde.in',
+    similarSchemeIds: [5, 6, 104], helpline: null, email: 'support@rangde.in',
   },
   {
     id: 108, type: 'ngo',
@@ -726,7 +728,7 @@ export const SCHEMES = [
       { step: 4, title: 'Interview', desc: 'Final round is a brief video interview with a Pratham counsellor.' },
       { step: 5, title: 'Enrolment & Support', desc: 'Selected scholars receive funds and are assigned a Pratham mentor.' },
     ],
-    similarSchemeIds: [3, 105, 106], helpline: '022-30284300', email: 'scholarship@pratham.org',
+    similarSchemeIds: [3, 105, 106], helpline: '011-41651638', email: 'info@pratham.org',
   },
   {
     id: 109, type: 'ngo',
@@ -740,7 +742,7 @@ export const SCHEMES = [
     benefit: '₹10,000–₹50,000', benefitBreakdown: 'Group-based microloans at 12–18% reducing balance',
     benefitType: 'Women\'s Microfinance Loan',
     description: 'Grameen Foundation India provides group-based microfinance loans to rural and semi-urban women for income-generating activities. Operating through Self-Help Groups (SHGs), it offers loans from ₹10,000 to ₹50,000 with flexible repayment and financial literacy training.',
-    officialUrl: 'https://grameenfoundation.org/india',
+    officialUrl: 'https://www.grameenfoundation.in',
     deadline: null, deadlineDays: null,
     tags: ['Women Only', 'SHG', 'Microfinance', 'Rural Women'],
     eligibilityCriteria: [
@@ -762,7 +764,7 @@ export const SCHEMES = [
       { step: 4, title: 'Loan Application', desc: 'Each member submits individual loan application with purpose and amount.' },
       { step: 5, title: 'Group Approval & Disbursement', desc: 'Group endorses each loan. Funds transferred to individual accounts within 14 days.' },
     ],
-    similarSchemeIds: [5, 107, 101], helpline: '080-67648200', email: 'india@grameenfoundation.org',
+    similarSchemeIds: [5, 107, 101], helpline: '+91-124-4100702', email: 'info@grameenfoundation.in',
   },
   {
     id: 110, type: 'ngo',
@@ -799,7 +801,7 @@ export const SCHEMES = [
       { step: 4, title: 'Document Upload', desc: 'Upload marksheets, income certificate, and college admission proof.' },
       { step: 5, title: 'Selection & Scholarship', desc: 'Meritorious candidates selected by Wipro Cares panel. Funds disbursed annually.' },
     ],
-    similarSchemeIds: [3, 105, 106], helpline: '080-28440011', email: 'csr@wipro.com',
+    similarSchemeIds: [3, 105, 106], helpline: '+91-80-28440011', email: 'admin.wiprofoundation@wipro.com',
   },
 ]
 
