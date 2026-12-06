@@ -11,7 +11,7 @@ const Navbar = () => {
   const [unreadCount, setUnreadCount] = useState(0)
   const location = useLocation()
   const navigate = useNavigate()
-  const isSolidNavbar = ['/login', '/register', '/dashboard', '/notifications', '/profile-setup'].includes(location.pathname) || location.pathname.startsWith('/scheme')
+  const isSolidNavbar = ['/login', '/register', '/dashboard', '/notifications', '/profile-setup', '/schemes', '/applications', '/saved', '/feedback'].includes(location.pathname) || location.pathname.startsWith('/scheme')
   const user = getUser()
   const userEmail = user?.email
 
@@ -46,7 +46,7 @@ const Navbar = () => {
   const navLinks = [
     { label: t('home'), href: '/' },
     { label: t('howItWorks'), href: '/#how-it-works' },
-    { label: t('schemes'), href: '/#stats' },
+    { label: t('schemes'), to: '/schemes' },
     { label: t('about'), href: '/#about' },
   ]
 
@@ -77,9 +77,15 @@ const Navbar = () => {
         {/* Desktop Nav Links */}
         <div className="navbar__links">
           {navLinks.map((link) => (
-            <a key={link.label} href={link.href} className="navbar__link">
-              {link.label}
-            </a>
+            link.to ? (
+              <Link key={link.label} to={link.to} className="navbar__link">
+                {link.label}
+              </Link>
+            ) : (
+              <a key={link.label} href={link.href} className="navbar__link">
+                {link.label}
+              </a>
+            )
           ))}
         </div>
 
@@ -140,14 +146,25 @@ const Navbar = () => {
       {/* Mobile Menu */}
       <div className={`navbar__mobile ${menuOpen ? 'navbar__mobile--open' : ''}`}>
         {navLinks.map((link) => (
-          <a
-            key={link.label}
-            href={link.href}
-            className="navbar__mobile-link"
-            onClick={() => setMenuOpen(false)}
-          >
-            {link.label}
-          </a>
+          link.to ? (
+            <Link
+              key={link.label}
+              to={link.to}
+              className="navbar__mobile-link"
+              onClick={() => setMenuOpen(false)}
+            >
+              {link.label}
+            </Link>
+          ) : (
+            <a
+              key={link.label}
+              href={link.href}
+              className="navbar__mobile-link"
+              onClick={() => setMenuOpen(false)}
+            >
+              {link.label}
+            </a>
+          )
         ))}
 
         <div className="navbar__lang-switcher" style={{ margin: '12px 0', justifyContent: 'center' }}>

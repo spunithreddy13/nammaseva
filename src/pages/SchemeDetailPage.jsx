@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { getSchemeById, getSimilarSchemes, checkCriterion, SCHEMES } from '../data/schemes'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { getSchemeById, getSimilarSchemes, checkCriterion } from '../data/schemes'
 import { getProfile, calculateMatch, isSchemesSaved, saveScheme, removeSavedScheme, saveApplication, getApplications } from '../utils/userStore'
 import ApplyHelperBot from '../components/ApplyHelperBot'
 import KioskDocumentSlip from '../components/KioskDocumentSlip'
+import { useToast } from '../components/Toast'
 import useTranslation from '../hooks/useTranslation'
 import useVoiceReader from '../hooks/useVoiceReader'
 import './SchemeDetailPage.css'
@@ -81,6 +82,8 @@ const MiniSchemeCard = ({ scheme, matchScore, onClick }) => (
 const SchemeDetailPage = () => {
   const { id } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const toast = useToast()
   const scheme   = getSchemeById(id)
   const profile  = getProfile()
   const matchScore = scheme ? calculateMatch(scheme.id, profile) : null
@@ -89,6 +92,8 @@ const SchemeDetailPage = () => {
   const { t, lang } = useTranslation()
   const { speak, stop, isSpeaking } = useVoiceReader()
   const [showKioskSlip, setShowKioskSlip] = useState(false)
+  const [refInput, setRefInput] = useState('')
+  const [copiedField, setCopiedField] = useState('')
 
   const [saved, setSaved] = useState(scheme ? isSchemesSaved(scheme.id) : false)
   const [applied, setApplied] = useState(() => {
@@ -149,8 +154,18 @@ const SchemeDetailPage = () => {
     localStorage.setItem(`ns_docs_${id}`, JSON.stringify(newDocs))
   }
   const [copied, setCopied] = useState(false)
-  const [activeTab, setActiveTab] = useState('overview')
+  const initialTab = ['overview', 'eligibility', 'documents', 'apply'].includes(searchParams.get('tab'))
+    ? searchParams.get('tab')
+    : 'overview'
+  const [activeTab, setActiveTab] = useState(initialTab)
   const [showHelperBot, setShowHelperBot] = useState(false)
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab')
+    if (['overview', 'eligibility', 'documents', 'apply'].includes(tabParam)) {
+      setActiveTab(tabParam)
+    }
+  }, [searchParams])
 
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }) }, [id])
 
@@ -187,15 +202,47 @@ const SchemeDetailPage = () => {
     }
   }
 
+  const targetApplyUrl = scheme?.directApplyUrl || scheme?.officialUrl
+
   const handleOpenOfficial = (e) => {
     if (e) e.preventDefault()
-    if (scheme?.officialUrl) {
-      window.open(scheme.officialUrl, '_blank', 'noopener,noreferrer')
+    if (targetApplyUrl) {
+      window.open(targetApplyUrl, '_blank', 'noopener,noreferrer')
     }
   }
 
-  const domainName = scheme?.officialUrl 
-    ? scheme.officialUrl.replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0] 
+  const handleCopyField = async (label, value) => {
+    if (!value) return
+    await navigator.clipboard.writeText(String(value))
+    setCopiedField(label)
+    toast.show({ type: 'success', title: `Copied ${label}`, message: `"${value}" copied to clipboard for form entry.` })
+    setTimeout(() => setCopiedField(''), 1800)
+  }
+
+  const handleInlineTrackSubmit = (e) => {
+    e.preventDefault()
+    if (!scheme) return
+    const refNo = refInput.trim() || `NS-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
+    saveApplication({
+      schemeId: scheme.id,
+      schemeName: scheme.name,
+      category: scheme.category,
+      categoryColor: scheme.categoryColor,
+      referenceNo: refNo,
+      status: 'pending',
+      notes: `Applied via ${domainName}`,
+    })
+    setApplied(true)
+    setRefInput('')
+    toast.show({
+      type: 'success',
+      title: 'Application Logged! ✅',
+      message: `Reference "${refNo}" is now tracked under My Applications.`,
+    })
+  }
+
+  const domainName = targetApplyUrl 
+    ? targetApplyUrl.replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0] 
     : 'gov.in'
 
   const handleToggleVoice = () => {
@@ -493,7 +540,7 @@ const SchemeDetailPage = () => {
                       <polyline points="15 3 21 3 21 9"/>
                       <line x1="10" y1="14" x2="21" y2="3"/>
                     </svg>
-                    Apply on Official Portal ({domainName}) ↗
+                    {scheme.directApplyLabel ? `Open ${scheme.directApplyLabel} ↗` : `Apply on Official Portal (${domainName}) ↗`}
                   </button>
                   <button
                     type="button"
@@ -512,7 +559,7 @@ const SchemeDetailPage = () => {
                   </button>
                 </div>
 
-                {/* Official Govt Verification Card */}
+                {/* Official Govt Direct Form Card */}
                 <div style={{
                   marginTop: '16px',
                   padding: '14px 18px',
@@ -526,13 +573,13 @@ const SchemeDetailPage = () => {
                   gap: '12px'
                 }}>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '700', color: '#0B2D6B', fontSize: '13.5px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '700', color: '#0B2D6B', fontSize: '13.5px', flexWrap: 'wrap' }}>
                       <span>🏛️</span>
-                      <span>Target Official Server: <a href={scheme.officialUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#0B2D6B', textDecoration: 'underline' }}>{scheme.officialUrl}</a></span>
-                      <span style={{ background: '#dcfce7', color: '#15803d', fontSize: '11px', padding: '2px 8px', borderRadius: '100px', fontWeight: '700' }}>✓ Live Verified</span>
+                      <span>Direct Application Route: <a href={targetApplyUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#0B2D6B', textDecoration: 'underline', wordBreak: 'break-all' }}>{targetApplyUrl}</a></span>
+                      <span style={{ background: '#dcfce7', color: '#15803d', fontSize: '11px', padding: '2px 8px', borderRadius: '100px', fontWeight: '700' }}>✓ Direct Form Link</span>
                     </div>
-                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '3px' }}>
-                      Clicking directly redirects you to the official government / agency portal in a new tab.
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
+                      Bypasses general homepages and opens the official registration/application screen directly in a new tab.
                     </div>
                   </div>
                   <button
@@ -552,12 +599,134 @@ const SchemeDetailPage = () => {
                       gap: '6px'
                     }}
                   >
-                    Open Live Portal ↗
+                    Launch Direct Form ↗
                   </button>
                 </div>
 
+                {/* Quick-Copy Profile Helper for Filling the Govt Form */}
+                {profile && (
+                  <div style={{
+                    marginTop: '16px',
+                    padding: '16px 18px',
+                    background: '#eff6ff',
+                    border: '1.5px solid #bfdbfe',
+                    borderRadius: '12px'
+                  }}>
+                    <div style={{ fontWeight: '700', color: '#1e3a8a', fontSize: '14px', marginBottom: '6px' }}>
+                      ⚡ Quick-Copy Your Profile Into the Govt. Form
+                    </div>
+                    <p style={{ fontSize: '12.5px', color: '#3b82f6', margin: '0 0 12px' }}>
+                      Click any field below to copy it instantly while filling the official portal in the next tab:
+                    </p>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '8px' }}>
+                      {[
+                        { label: 'Full Name', value: profile.fullName },
+                        { label: 'Date of Birth', value: profile.dob },
+                        { label: 'State', value: profile.state },
+                        { label: 'District', value: profile.district },
+                        { label: 'Caste Category', value: profile.caste },
+                        { label: 'Annual Income', value: profile.income },
+                      ].filter(f => f.value).map(field => (
+                        <button
+                          key={field.label}
+                          type="button"
+                          onClick={() => handleCopyField(field.label, field.value)}
+                          style={{
+                            background: copiedField === field.label ? '#dcfce7' : 'white',
+                            border: `1px solid ${copiedField === field.label ? '#22c55e' : '#cbd5e1'}`,
+                            borderRadius: '8px',
+                            padding: '8px 10px',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '2px'
+                          }}
+                        >
+                          <span style={{ fontSize: '10.5px', color: '#64748b', fontWeight: '600' }}>
+                            {field.label} {copiedField === field.label ? '✅ Copied' : '📋'}
+                          </span>
+                          <span style={{ fontSize: '12.5px', color: '#0f172a', fontWeight: '700', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {field.value}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Inline Application Reference Logger */}
+                <form
+                  onSubmit={handleInlineTrackSubmit}
+                  style={{
+                    marginTop: '16px',
+                    padding: '16px 18px',
+                    background: applied ? '#f0fdf4' : '#ffffff',
+                    border: `1.5px solid ${applied ? '#22c55e' : '#e2e8f0'}`,
+                    borderRadius: '12px'
+                  }}
+                >
+                  <div style={{ fontWeight: '700', color: '#0f172a', fontSize: '14px', marginBottom: '4px' }}>
+                    {applied ? '✅ Application Tracked Under "My Applications"' : '📑 Already Applied on the Official Portal? Track It Here'}
+                  </div>
+                  <p style={{ fontSize: '12.5px', color: '#64748b', margin: '0 0 10px' }}>
+                    After submitting your form on {domainName}, paste your Acknowledgment / OTR / Reference Number below to monitor approval status:
+                  </p>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <input
+                      type="text"
+                      placeholder="e.g. NSP-2026-8412 or PMK-KA-4410"
+                      value={refInput}
+                      onChange={(e) => setRefInput(e.target.value)}
+                      style={{
+                        flex: '1 1 220px',
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        border: '1.5px solid #cbd5e1',
+                        fontSize: '13px',
+                        fontFamily: 'Poppins, sans-serif'
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      style={{
+                        background: '#16a34a',
+                        color: 'white',
+                        border: 'none',
+                        padding: '10px 18px',
+                        borderRadius: '8px',
+                        fontWeight: '700',
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                        fontFamily: 'Poppins, sans-serif'
+                      }}
+                    >
+                      {applied ? 'Update Reference' : 'Save & Track Application'}
+                    </button>
+                    {applied && (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/applications')}
+                        style={{
+                          background: '#0B2D6B',
+                          color: 'white',
+                          border: 'none',
+                          padding: '10px 16px',
+                          borderRadius: '8px',
+                          fontWeight: '600',
+                          fontSize: '13px',
+                          cursor: 'pointer',
+                          fontFamily: 'Poppins, sans-serif'
+                        }}
+                      >
+                        Go to Tracker →
+                      </button>
+                    )}
+                  </div>
+                </form>
+
                 <p className="sdp-apply-note">
-                  You will be redirected to the official government portal ({domainName}). NammaSeva does not process applications directly.
+                  You will be redirected to the official government application portal ({domainName}). NammaSeva never charges fees or acts as a middleman.
                 </p>
               </div>
             </div>

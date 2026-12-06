@@ -45,7 +45,7 @@ const SchemeCard = ({ scheme, matchScore, onSave, hasProfile, onView, onSpeak, i
     <div className={`db-scheme-card ${matchScore >= 80 ? 'db-scheme-card--top' : ''}`}>
       {matchScore >= 80 && <div className="db-scheme-card__featured-badge">{t('topMatch')}</div>}
       {urgency === 'urgent' && <div className="db-scheme-card__deadline db-scheme-card__deadline--urgent">🔴 {scheme.deadlineDays}d left</div>}
-      {urgency === 'soon' && !urgency !== 'urgent' && <div className="db-scheme-card__deadline db-scheme-card__deadline--soon">🟡 {scheme.deadlineDays}d left</div>}
+      {urgency === 'soon' && <div className="db-scheme-card__deadline db-scheme-card__deadline--soon">🟡 {scheme.deadlineDays}d left</div>}
 
       <div className="db-scheme-card__top">
         <div className="db-scheme-card__gov">
@@ -541,7 +541,7 @@ const DashboardPage = () => {
               <div className="db-deadline-banner__text">
                 <strong>{t('deadlineAlert')}:</strong> {deadlines[0].name} closes in <strong>{deadlines[0].deadlineDays} days</strong>. {t('dontMissOut')}
               </div>
-              <button className="db-deadline-banner__btn">{t('applyNow')}</button>
+              <button className="db-deadline-banner__btn" onClick={() => navigate(`/scheme/${deadlines[0].id}?tab=apply`)}>{t('applyNow')}</button>
             </div>
           )}
 
@@ -661,7 +661,7 @@ const DashboardPage = () => {
                           {scheme.matchScore}% {t('match')}
                         </div>
                       )}
-                      <button className="db-deadline-item__btn">{t('applyNow')}</button>
+                      <button className="db-deadline-item__btn" onClick={() => navigate(`/scheme/${scheme.id}?tab=apply`)}>{t('applyNow')}</button>
                     </div>
                   </div>
                 ))}
@@ -670,7 +670,7 @@ const DashboardPage = () => {
           )}
 
           <div className="db-footer">
-            <span>© 2025 NammaSeva</span>
+            <span>© {new Date().getFullYear()} NammaSeva</span>
             <span>·</span>
             <span>{t('matchScore')}</span>
           </div>

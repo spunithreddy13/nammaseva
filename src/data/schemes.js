@@ -18,6 +18,8 @@ export const SCHEMES = [
     benefitType: 'Direct Cash Transfer',
     description: 'PM-KISAN is a Central Sector scheme with 100% funding from Government of India. It provides income support of ₹6000 per year in three equal instalments of ₹2000 each to all land holding farmer families. The amount is directly transferred to the bank accounts of the beneficiaries.',
     officialUrl: 'https://pmkisan.gov.in',
+    directApplyUrl: 'https://pmkisan.gov.in/RegistrationFormupdated.aspx',
+    directApplyLabel: 'New Farmer Registration Form',
     deadline: '2025-06-30', deadlineDays: 32,
     tags: ['Farmers', 'Direct Benefit Transfer', 'All States'],
     eligibilityCriteria: [
@@ -93,6 +95,8 @@ export const SCHEMES = [
     benefitType: 'Scholarship',
     description: 'The National Scholarship Portal (NSP) is a one-stop platform for students seeking scholarships from the Central Government. It offers merit-cum-means scholarships for OBC, SC, and ST students pursuing higher education courses at universities and colleges across India.',
     officialUrl: 'https://scholarships.gov.in',
+    directApplyUrl: 'https://scholarships.gov.in/otrapplication/#/login-page',
+    directApplyLabel: 'NSP OTR Student Registration Form',
     deadline: '2025-08-31', deadlineDays: 94,
     tags: ['OBC', 'SC', 'ST', 'Higher Education', 'Students'],
     eligibilityCriteria: [
@@ -132,6 +136,8 @@ export const SCHEMES = [
     benefitType: 'Health Insurance Coverage',
     description: 'Ayushman Bharat PMJAY is the world\'s largest health insurance scheme providing a health cover of ₹5 lakh per family per year for secondary and tertiary hospitalisation at empanelled public and private hospitals across India — completely cashless and paperless.',
     officialUrl: 'https://pmjay.gov.in',
+    directApplyUrl: 'https://beneficiary.nha.gov.in/',
+    directApplyLabel: 'PMJAY Beneficiary e-KYC & Card Portal',
     deadline: null, deadlineDays: null,
     tags: ['Health Insurance', 'Cashless Treatment', 'All India'],
     eligibilityCriteria: [
@@ -166,6 +172,8 @@ export const SCHEMES = [
     benefitType: 'Monthly Cash Transfer',
     description: 'Karnataka Gruha Lakshmi provides ₹2000 per month to the head woman of every household. It aims to empower women financially and reduce poverty in Karnataka. Covers all BPL and APL families whose women are not government employees.',
     officialUrl: 'https://sevasindhu.karnataka.gov.in',
+    directApplyUrl: 'https://sevasindhugs.karnataka.gov.in/',
+    directApplyLabel: 'Seva Sindhu Guarantee Schemes Portal',
     deadline: null, deadlineDays: null,
     tags: ['Women Only', 'Karnataka', 'Monthly Benefit'],
     eligibilityCriteria: [
@@ -201,6 +209,8 @@ export const SCHEMES = [
     benefitType: 'Micro Business Loan',
     description: 'MUDRA Shishu loan provides up to ₹50,000 to micro and small businesses. No collateral required. Ideal for starting a new business, buying equipment, or expanding a small trade. Available through banks, MFIs, and NBFCs across India.',
     officialUrl: 'https://mudra.org.in',
+    directApplyUrl: 'https://www.jansamarth.in/home',
+    directApplyLabel: 'JanSamarth MUDRA Online Application',
     deadline: null, deadlineDays: null,
     tags: ['Business', 'No Collateral', 'Self-Employed', 'All India'],
     eligibilityCriteria: [
@@ -299,6 +309,8 @@ export const SCHEMES = [
     benefitType: 'Merit-Cum-Means Scholarship',
     description: 'Central Sector Scheme of Scholarships for College and University Students (PM-USP). Open to ALL categories including General, EWS, OBC, SC, and ST students who scored above 80th percentile in Class 12 board exams and are pursuing higher education.',
     officialUrl: 'https://scholarships.gov.in',
+    directApplyUrl: 'https://scholarships.gov.in/otrapplication/#/login-page',
+    directApplyLabel: 'NSP OTR Student Registration Form',
     deadline: '2025-10-31', deadlineDays: 120,
     tags: ['General', 'EWS', 'Merit', 'College Students', 'All India'],
     eligibilityCriteria: [
@@ -334,6 +346,8 @@ export const SCHEMES = [
     benefitType: 'Financial Assistance',
     description: 'Dr. Ambedkar Post-Matric Scholarship provides financial support to Economically Weaker Section (EWS) and General Category students pursuing Post-Secondary and Post-Matriculation courses at recognized institutions.',
     officialUrl: 'https://scholarships.gov.in',
+    directApplyUrl: 'https://scholarships.gov.in/otrapplication/#/login-page',
+    directApplyLabel: 'NSP OTR Student Registration Form',
     deadline: '2025-09-30', deadlineDays: 90,
     tags: ['General', 'EWS', 'Post-Matric', 'Higher Education'],
     eligibilityCriteria: [

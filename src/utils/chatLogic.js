@@ -1,8 +1,26 @@
 import { GoogleGenAI } from '@google/genai';
 import { SCHEMES } from '../data/schemes';
+import { getProfile, calculateMatch } from './userStore';
 
-const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-const ai = new GoogleGenAI({ apiKey });
+const rawApiKey = import.meta.env.VITE_GEMINI_API_KEY;
+const hasValidGeminiKey = Boolean(
+  rawApiKey &&
+  rawApiKey !== 'your-gemini-api-key-here' &&
+  rawApiKey.length > 20
+);
+
+let aiInstance = null;
+const getAI = () => {
+  if (!hasValidGeminiKey) return null;
+  if (!aiInstance) {
+    try {
+      aiInstance = new GoogleGenAI({ apiKey: rawApiKey });
+    } catch {
+      return null;
+    }
+  }
+  return aiInstance;
+};
 
 // Construct the system instructions using the current scheme database
 const schemesData = SCHEMES.map(s => ({
@@ -38,15 +56,149 @@ The JSON MUST match this exact schema:
   "quickReplies": [Array of 1-3 suggested short replies for the user to click. Empty array if none]
 }`;
 
-export const createChatSession = () => {
-  return ai.chats.create({
-    model: 'gemini-2.5-flash',
-    config: {
-      systemInstruction: systemInstruction,
-      temperature: 0.7,
-      responseMimeType: 'application/json'
+/* ── Deterministic Local NLP Fallback for SevAI (Zero-Crash Guarantee) ── */
+const buildLocalChatReply = (userMsg) => {
+  const q = (userMsg || '').toLowerCase();
+  const profile = getProfile();
+
+  // Check if user wants personalized profile matches
+  if (q.includes('find schemes for me') || q.includes('my profile') || q.includes('eligible') || q.includes('qualify')) {
+    if (profile) {
+      const topMatches = SCHEMES
+        .map(s => ({ s, score: calculateMatch(s.id, profile) }))
+        .filter(x => x.score >= 50)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+
+      if (topMatches.length > 0) {
+        return {
+          text: `Based on your citizen profile (${profile.state || 'India'}, ${profile.occupation || 'Citizen'}), here are your top verified matches:`,
+          schemes: topMatches.map(x => x.s.id),
+          quickReplies: ['What documents do I need?', 'Show student scholarships', 'Show farmer schemes']
+        };
+      }
     }
-  });
+    return {
+      text: `I can match you accurately! First, tell me your primary occupation (e.g., Student, Farmer, Business Owner, or Women Head of Household), or click one below:`,
+      schemes: [],
+      quickReplies: ['I am a student', 'I am a farmer', 'What are business loans?']
+    };
+  }
+
+  // Category / Intent Matching
+  const intentRules = [
+    {
+      keywords: ['student', 'scholarship', 'study', 'college', 'education', 'nsp', 'ews', 'obc', 'sc', 'st'],
+      category: 'Education',
+      reply: 'Here are top Government & CSR Education Scholarships you can apply for:'
+    },
+    {
+      keywords: ['farmer', 'agriculture', 'crop', 'kisan', 'raita', 'land'],
+      category: 'Agriculture',
+      reply: 'Here are top Agriculture & Farmer Support schemes (including PM-KISAN & Karnataka Raita Siri):'
+    },
+    {
+      keywords: ['business', 'loan', 'mudra', 'startup', 'msme', 'enterprise', 'shop'],
+      category: 'Business',
+      reply: 'Here are top Business Loan & Startup funding schemes available:'
+    },
+    {
+      keywords: ['women', 'gruha lakshmi', 'female', 'mother', 'shg', 'girl'],
+      category: 'Women Empowerment',
+      reply: 'Here are top Women Empowerment & Financial Assistance schemes:'
+    },
+    {
+      keywords: ['health', 'hospital', 'medical', 'ayushman', 'pmjay', 'insurance'],
+      category: 'Healthcare',
+      reply: 'Here are Health Insurance & Cashless Treatment schemes:'
+    },
+    {
+      keywords: ['house', 'home', 'awas', 'pmay', 'housing'],
+      category: 'Housing',
+      reply: 'Here is the Rural Housing Grant scheme available:'
+    },
+    {
+      keywords: ['food', 'rice', 'ration', 'anna bhagya'],
+      category: 'Food Security',
+      reply: 'Here is the Food Security scheme for ration card holders:'
+    }
+  ];
+
+  for (const rule of intentRules) {
+    if (rule.keywords.some(k => q.includes(k))) {
+      const matched = SCHEMES.filter(s => s.category === rule.category).slice(0, 3);
+      return {
+        text: rule.reply,
+        schemes: matched.map(s => s.id),
+        quickReplies: ['Help me apply for a scheme', 'What documents do I need?']
+      };
+    }
+  }
+
+  if (q.includes('document') || q.includes('checklist') || q.includes('kiosk')) {
+    return {
+      text: 'Most schemes require: 1) Aadhaar Card (NPCI bank-seeded), 2) Income / Caste Certificate, 3) Bank Passbook, and 4) Academic/Land proof. Open any scheme to print the official Gram One / CSC Document Checklist Slip!',
+      schemes: [1, 3, 5],
+      quickReplies: ['Show student scholarships', 'Find schemes for me']
+    };
+  }
+
+  if (q.includes('apply') || q.includes('how')) {
+    return {
+      text: 'Open any scheme card below and click "How to Apply" to access the direct government registration form (like NSP OTR or PM-KISAN Farmer Corner), copy your profile details, and track your acknowledgment number!',
+      schemes: [3, 1, 5],
+      quickReplies: ['Find schemes for me', 'Show student scholarships']
+    };
+  }
+
+  // Generic keyword search across scheme names/tags
+  const directHits = SCHEMES.filter(s =>
+    s.name.toLowerCase().includes(q) ||
+    s.shortName.toLowerCase().includes(q) ||
+    s.tags.some(t => q.includes(t.toLowerCase()))
+  ).slice(0, 3);
+
+  if (directHits.length > 0) {
+    return {
+      text: `Here are the schemes matching "${userMsg}":`,
+      schemes: directHits.map(s => s.id),
+      quickReplies: ['What documents do I need?', 'Help me apply for a scheme']
+    };
+  }
+
+  return {
+    text: `I can help you explore all ${SCHEMES.length} verified schemes across Education, Agriculture, Business, Healthcare, and Women Empowerment. Choose a topic below or ask me about any scheme!`,
+    schemes: [3, 1, 4],
+    quickReplies: ['Find schemes for me', 'What are business loans?', 'Show student scholarships']
+  };
+};
+
+export const createChatSession = () => {
+  const ai = getAI();
+  const liveSession = ai
+    ? ai.chats.create({
+        model: 'gemini-2.5-flash',
+        config: {
+          systemInstruction: systemInstruction,
+          temperature: 0.7,
+          responseMimeType: 'application/json'
+        }
+      })
+    : null;
+
+  return {
+    sendMessage: async ({ message }) => {
+      if (liveSession) {
+        try {
+          return await liveSession.sendMessage({ message });
+        } catch (err) {
+          console.warn('Gemini live session fallback triggered:', err);
+        }
+      }
+      const fallback = buildLocalChatReply(message);
+      return { text: JSON.stringify(fallback) };
+    }
+  };
 };
 
 export const createApplyHelperSession = (scheme) => {
@@ -56,7 +208,7 @@ Benefit: ${scheme.benefit}
 Application Steps:
 ${scheme.applySteps.map((st, i) => `${i + 1}. ${st.title} - ${st.desc}`).join('\n')}
 Documents Required: ${scheme.documents.map(d => d.label).join(', ')}
-Official Website: ${scheme.officialUrl}
+Official Website: ${scheme.directApplyUrl || scheme.officialUrl}
   `;
 
   const helperSystemInstruction = `You are the NammaSeva "Apply Helper" 📋. Your ONLY job is to guide the user step-by-step through the application process for the specific scheme provided below.
@@ -79,12 +231,73 @@ You MUST ALWAYS output your response in strict JSON format.
   "quickReplies": ["Done, next step", "What documents do I need?"]
 }`;
 
-  return ai.chats.create({
-    model: 'gemini-2.5-flash',
-    config: {
-      systemInstruction: helperSystemInstruction,
-      temperature: 0.5,
-      responseMimeType: 'application/json'
+  const ai = getAI();
+  const liveSession = ai
+    ? ai.chats.create({
+        model: 'gemini-2.5-flash',
+        config: {
+          systemInstruction: helperSystemInstruction,
+          temperature: 0.5,
+          responseMimeType: 'application/json'
+        }
+      })
+    : null;
+
+  let currentStepIdx = 0;
+
+  return {
+    sendMessage: async ({ message }) => {
+      if (liveSession) {
+        try {
+          return await liveSession.sendMessage({ message });
+        } catch (err) {
+          console.warn('ApplyHelper fallback triggered:', err);
+        }
+      }
+
+      const q = (message || '').toLowerCase();
+      const steps = scheme.applySteps || [];
+      const docs = (scheme.documents || []).map(d => `• ${d.label}${d.required ? ' (Required)' : ' (Optional)'}`).join('\n');
+
+      if (q.includes('document')) {
+        return {
+          text: JSON.stringify({
+            text: `For ${scheme.name}, keep these documents ready before visiting the portal or Gram One:\n${docs}`,
+            quickReplies: ['Yes, please guide me', 'What are the common mistakes?']
+          })
+        };
+      }
+
+      if (q.includes('mistake') || q.includes('error') || q.includes('warning')) {
+        return {
+          text: JSON.stringify({
+            text: `Common mistakes that cause rejection in ${scheme.name}:\n1) Bank account not Aadhaar-seeded (NPCI DBT inactive).\n2) Uploading an expired Income or Caste certificate.\n3) Name spelling mismatch between Aadhaar and Bank Passbook.${scheme.deadlineDays ? `\n\n⏰ Deadline Note: Closes in ${scheme.deadlineDays} days.` : ''}`,
+            quickReplies: ['Yes, please guide me', 'What documents do I need?']
+          })
+        };
+      }
+
+      // Step-by-step walkthrough
+      if (steps.length > 0 && currentStepIdx < steps.length) {
+        const st = steps[currentStepIdx];
+        currentStepIdx += 1;
+        const isLast = currentStepIdx >= steps.length;
+        return {
+          text: JSON.stringify({
+            text: `Step ${st.step} of ${steps.length} — ${st.title}:\n${st.desc}`,
+            quickReplies: isLast
+              ? ['What documents do I need?', 'What are the common mistakes?']
+              : ['Done, next step', 'What documents do I need?']
+          })
+        };
+      }
+
+      return {
+        text: JSON.stringify({
+          text: `You have reviewed all ${steps.length} steps for ${scheme.name}! Click "Apply on Direct Govt. Form" to submit on ${scheme.directApplyUrl || scheme.officialUrl}, and remember to save your Acknowledgment Number in "My Applications".`,
+          quickReplies: ['What documents do I need?', 'What are the common mistakes?']
+        })
+      };
     }
-  });
+  };
 };

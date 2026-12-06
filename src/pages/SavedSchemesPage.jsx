@@ -20,7 +20,11 @@ const SavedSchemesPage = () => {
   useEffect(() => {
     if (!user) {
       navigate('/login')
+    } else {
+      loadSaved()
     }
+    window.addEventListener('ns_saved_updated', loadSaved)
+    return () => window.removeEventListener('ns_saved_updated', loadSaved)
   }, [user, navigate])
 
   const handleRemove = (e, id) => {
@@ -59,10 +63,10 @@ const SavedSchemesPage = () => {
   }
 
   const checkExpiringSoon = (deadline) => {
-    if (deadline === 'Ongoing') return false
-    // A simplified heuristic: if the year is 2024 or 2025, treat it as expiring soon for demonstration
-    // Real implementation would parse dates and check 30 day diff
-    return true
+    if (!deadline || deadline === 'Ongoing') return false
+    const match = String(deadline).match(/(\d+)\s*Days?/i)
+    if (match) return Number(match[1]) <= 30
+    return false
   }
 
   return (
@@ -158,7 +162,7 @@ const SavedSchemesPage = () => {
                     <button className="saved-btn-outline" onClick={(e) => { e.stopPropagation(); navigate(`/scheme/${scheme.id}`); }}>
                       View Details
                     </button>
-                    <button className="saved-btn-primary" onClick={(e) => { e.stopPropagation(); navigate(`/scheme/${scheme.id}`); }}>
+                    <button className="saved-btn-primary" onClick={(e) => { e.stopPropagation(); navigate(`/scheme/${scheme.id}?tab=apply`); }}>
                       Apply Now
                     </button>
                   </div>

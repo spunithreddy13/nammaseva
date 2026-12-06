@@ -118,13 +118,12 @@ const HeroSection = () => {
               </svg>
               Get Started Free
             </Link>
-            <a href="#how-it-works" className="btn btn--ghost btn--xl hero__btn-secondary">
+            <Link to="/schemes" className="btn btn--ghost btn--xl hero__btn-secondary">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10"/>
-                <polygon points="10 8 16 12 10 16 10 8"/>
+                <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
               </svg>
-              See How It Works
-            </a>
+              Browse All Schemes
+            </Link>
           </div>
 
           </div>

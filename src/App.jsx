@@ -13,6 +13,7 @@ import NotificationsPage from './pages/NotificationsPage'
 import ApplicationsPage from './pages/ApplicationsPage'
 import SavedSchemesPage from './pages/SavedSchemesPage'
 import FeedbackPage from './pages/FeedbackPage'
+import SchemesPage from './pages/SchemesPage'
 import Chatbot from './components/Chatbot'
 import './App.css'
 
@@ -32,6 +33,7 @@ function App() {
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/profile-setup" element={<ProfileSetupPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/schemes" element={<SchemesPage />} />
               <Route path="/scheme/:id" element={<SchemeDetailPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/applications" element={<ApplicationsPage />} />

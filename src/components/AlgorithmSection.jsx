@@ -238,7 +238,7 @@ const AlgorithmSection = () => {
                 </div>
                 <div className="algo-qa-item">
                   <strong>Q: Where is citizen data stored?</strong>
-                  <p>A: Client-side local persistence ensures sensitive financial & demographic data never leaves the user's browser without explicit authorization.</p>
+                  <p>A: NammaSeva uses a Dual-Layer architecture: Supabase PostgreSQL with Row Level Security (RLS) for cloud persistence, paired with local browser caching so rural citizens never lose progress offline.</p>
                 </div>
               </div>
             </div>

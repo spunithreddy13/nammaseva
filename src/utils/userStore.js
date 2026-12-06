@@ -4,6 +4,7 @@
    2. Offline/Fast Cache Layer: localStorage
 ───────────────────────────────────────────── */
 import { supabase, isSupabaseConfigured } from './supabaseClient'
+import { SCHEMES } from '../data/schemes'
 
 const KEYS = {
   USER:    'ns_user',
@@ -13,12 +14,22 @@ const KEYS = {
   APPLICATIONS: 'ns_applications',
 }
 
-/* ── Helper: Normalized Persistent User Key ── */
+const normalizeKey = (val) =>
+  String(val || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '_')
+
+/* ── Helper: Normalized Persistent User Key (with email/phone alias resolution) ── */
 export const getUserKey = (user) => {
   const u = user || getUser()
   if (!u) return 'default_user'
-  const raw = u.email || u.phone || u.id || u.name || 'default_user'
-  return String(raw).toLowerCase().trim().replace(/[^a-z0-9]/g, '_')
+  if (u.email) return normalizeKey(u.email)
+  if (u.phone) {
+    const phoneKey = normalizeKey(u.phone)
+    const aliased = localStorage.getItem(`ns_alias_${phoneKey}`)
+    if (aliased) return aliased
+    return phoneKey
+  }
+  const raw = u.id || u.name || 'default_user'
+  return normalizeKey(raw)
 }
 
 /* ── Auth (name + email set at login/register) ── */
@@ -30,20 +41,33 @@ export const getUser = () => {
 export const setUser = (data) => {
   localStorage.setItem(KEYS.USER, JSON.stringify(data))
 
-  // Seamlessly restore this user's profile and tracked records
+  // Link phone -> email alias if both are present (e.g. during registration)
+  if (data?.email && data?.phone) {
+    localStorage.setItem(`ns_alias_${normalizeKey(data.phone)}`, normalizeKey(data.email))
+  }
+
+  // Seamlessly restore this specific user's profile and tracked records
   const key = getUserKey(data)
   try {
-    const userProfileStr = localStorage.getItem(`ns_profile_${key}`) || localStorage.getItem('ns_last_known_profile')
+    const userProfileStr = localStorage.getItem(`ns_profile_${key}`)
     if (userProfileStr) {
       localStorage.setItem(KEYS.PROFILE, userProfileStr)
+    } else {
+      localStorage.removeItem(KEYS.PROFILE)
     }
+
     const userSavedStr = localStorage.getItem(`ns_saved_${key}`)
     if (userSavedStr) {
       localStorage.setItem(KEYS.SAVED, userSavedStr)
+    } else {
+      localStorage.removeItem(KEYS.SAVED)
     }
+
     const userAppsStr = localStorage.getItem(`ns_apps_${key}`)
     if (userAppsStr) {
       localStorage.setItem(KEYS.APPLICATIONS, userAppsStr)
+    } else {
+      localStorage.removeItem(KEYS.APPLICATIONS)
     }
   } catch (err) {
     console.warn('Could not restore user profile on login:', err)
@@ -56,8 +80,8 @@ export const getProfile = () => {
     const direct = JSON.parse(localStorage.getItem(KEYS.PROFILE))
     if (direct && Object.keys(direct).length > 0) return direct
 
-    // 1. Look up user-specific profile
     const user = getUser()
+    if (!user) return null
     const key = getUserKey(user)
     if (key) {
       const userProfileStr = localStorage.getItem(`ns_profile_${key}`)
@@ -66,14 +90,6 @@ export const getProfile = () => {
         return JSON.parse(userProfileStr)
       }
     }
-
-    // 2. Fallback to last known profile on this device
-    const lastKnown = localStorage.getItem('ns_last_known_profile')
-    if (lastKnown) {
-      localStorage.setItem(KEYS.PROFILE, lastKnown)
-      return JSON.parse(lastKnown)
-    }
-
     return null
   } catch {
     return null
@@ -83,13 +99,12 @@ export const getProfile = () => {
 export const setProfile = (data) => {
   localStorage.setItem(KEYS.PROFILE, JSON.stringify(data))
 
-  // Persist permanently per user key + device fallback so logout NEVER erases it
+  // Persist permanently per user key so logout NEVER erases it
   const user = getUser()
   const key = getUserKey(user)
   if (key) {
     localStorage.setItem(`ns_profile_${key}`, JSON.stringify(data))
   }
-  localStorage.setItem('ns_last_known_profile', JSON.stringify(data))
 
   // Cloud sync if Supabase is connected
   if (isSupabaseConfigured() && supabase) {
@@ -130,71 +145,152 @@ export const getProfileCompletion = () => {
 
 /* ── Sign out ── */
 export const clearUser = () => {
-  // Ensure current profile & data are securely preserved under user key before clearing session
+  // Preserve current user's profile & data under user key before clearing active session
   const user = getUser()
   const key = getUserKey(user)
   const currentProfile = getProfile()
-  if (currentProfile && key) {
+  if (currentProfile && key && key !== 'default_user') {
     localStorage.setItem(`ns_profile_${key}`, JSON.stringify(currentProfile))
-    localStorage.setItem('ns_last_known_profile', JSON.stringify(currentProfile))
   }
   const currentSaved = localStorage.getItem(KEYS.SAVED)
-  if (currentSaved && key) {
+  if (currentSaved && key && key !== 'default_user') {
     localStorage.setItem(`ns_saved_${key}`, currentSaved)
   }
   const currentApps = localStorage.getItem(KEYS.APPLICATIONS)
-  if (currentApps && key) {
+  if (currentApps && key && key !== 'default_user') {
     localStorage.setItem(`ns_apps_${key}`, currentApps)
   }
 
-  // Clear session pointers only
+  // Clear active session keys cleanly so different accounts stay isolated
   localStorage.removeItem(KEYS.USER)
+  localStorage.removeItem(KEYS.PROFILE)
+  localStorage.removeItem(KEYS.SAVED)
+  localStorage.removeItem(KEYS.APPLICATIONS)
   localStorage.removeItem(KEYS.NOTIFS)
 }
 
 /* ─────────────────────────────────────────────
-   NOTIFICATIONS
+   DYNAMIC REAL NOTIFICATIONS
+   Derived from real profile, deadlines, and tracked applications
 ───────────────────────────────────────────── */
 
-const MOCK_NOTIFICATIONS = [
-  { id: 'n1', type: 'scheme_match', title: 'New Scheme Match!', description: 'Ayushman Bharat PMJAY perfectly matches your profile.', timeAgo: '2 hours ago', read: false, link: '/scheme/4' },
-  { id: 'n2', type: 'deadline', title: 'Deadline Approaching', description: 'Only 3 days left to apply for PM-KISAN Samman Nidhi.', timeAgo: '1 day ago', read: false, link: '/scheme/1' },
-  { id: 'n3', type: 'application_update', title: 'Application Update', description: 'Your application for Karnataka Raita Siri is under review.', timeAgo: '2 days ago', read: true, link: '/dashboard' },
-  { id: 'n4', type: 'ngo_scheme', title: 'New NGO Scheme Added', description: 'Tata Trusts Education Grant is now available in your state.', timeAgo: '3 days ago', read: true, link: '/scheme/105' },
-  { id: 'n5', type: 'profile_incomplete', title: 'Profile Incomplete', description: 'Add your exact annual income to get more accurate scheme matches.', timeAgo: '1 week ago', read: true, link: '/profile-setup' },
-]
-
-export const getNotifications = () => {
+const getNotifPrefs = () => {
   try {
-    const stored = localStorage.getItem(KEYS.NOTIFS)
-    if (stored) return JSON.parse(stored)
-    // If no notifications exist, set mock data
-    localStorage.setItem(KEYS.NOTIFS, JSON.stringify(MOCK_NOTIFICATIONS))
-    return MOCK_NOTIFICATIONS
+    const key = getUserKey()
+    return JSON.parse(localStorage.getItem(`ns_notif_prefs_${key}`)) || { readIds: [], dismissedIds: [] }
   } catch {
-    return MOCK_NOTIFICATIONS
+    return { readIds: [], dismissedIds: [] }
   }
 }
 
+const saveNotifPrefs = (prefs) => {
+  const key = getUserKey()
+  localStorage.setItem(`ns_notif_prefs_${key}`, JSON.stringify(prefs))
+}
+
+export const getNotifications = () => {
+  const prefs = getNotifPrefs()
+  const profile = getProfile()
+  const apps = getApplications()
+  const completion = getProfileCompletion()
+  const items = []
+
+  // 1. Real Profile Reminder
+  if (!profile || completion < 100) {
+    items.push({
+      id: 'notif_profile',
+      type: 'profile_incomplete',
+      title: !profile ? 'Complete Your Citizen Profile' : `Profile ${completion}% Complete`,
+      description: !profile
+        ? 'Fill out your income, occupation, and category so our engine can match your exact schemes.'
+        : 'Add remaining profile details to unlock higher precision matches.',
+      timeAgo: 'Action needed',
+      link: '/profile-setup',
+    })
+  }
+
+  // 2. Top Real Matched Scheme (if profile exists)
+  if (profile) {
+    const matched = SCHEMES
+      .map(s => ({ scheme: s, score: calculateMatch(s.id, profile) }))
+      .filter(x => x.score >= 70)
+      .sort((a, b) => b.score - a.score)
+
+    if (matched.length > 0) {
+      const top = matched[0]
+      items.push({
+        id: `notif_match_${top.scheme.id}`,
+        type: 'scheme_match',
+        title: `${top.score}% Eligibility Match Found!`,
+        description: `${top.scheme.name} (${top.scheme.benefit}) strongly matches your citizen profile.`,
+        timeAgo: 'Today',
+        link: `/scheme/${top.scheme.id}`,
+      })
+    }
+  }
+
+  // 3. Real Application Status Alerts
+  apps.slice(0, 3).forEach(app => {
+    const statusMap = {
+      pending: 'Submitted & Pending Verification',
+      under_review: 'Currently Under Official Review',
+      approved: 'Approved & Sanctioned 🎉',
+      rejected: 'Action Required / Rejected',
+    }
+    items.push({
+      id: `notif_app_${app.id}`,
+      type: 'application_update',
+      title: `Application: ${app.schemeName}`,
+      description: `Ref ${app.referenceNo} — ${statusMap[app.status] || app.status}`,
+      timeAgo: app.lastUpdated || 'Recent',
+      link: '/applications',
+    })
+  })
+
+  // 4. Nearest Real Deadline from Database
+  const urgentDeadlines = SCHEMES
+    .filter(s => s.deadlineDays && s.deadlineDays <= 45)
+    .sort((a, b) => a.deadlineDays - b.deadlineDays)
+  if (urgentDeadlines.length > 0) {
+    const d = urgentDeadlines[0]
+    items.push({
+      id: `notif_deadline_${d.id}`,
+      type: 'deadline',
+      title: `Deadline Alert (${d.deadlineDays} days left)`,
+      description: `${d.name} applications close in ${d.deadlineDays} days. Check required documents early.`,
+      timeAgo: 'Upcoming',
+      link: `/scheme/${d.id}`,
+    })
+  }
+
+  return items
+    .filter(n => !prefs.dismissedIds.includes(n.id))
+    .map(n => ({ ...n, read: prefs.readIds.includes(n.id) }))
+}
+
 export const markAsRead = (id) => {
-  const notifs = getNotifications()
-  const updated = notifs.map(n => n.id === id ? { ...n, read: true } : n)
-  localStorage.setItem(KEYS.NOTIFS, JSON.stringify(updated))
-  // Dispatch an event so Navbar can update its badge
+  const prefs = getNotifPrefs()
+  if (!prefs.readIds.includes(id)) {
+    prefs.readIds.push(id)
+    saveNotifPrefs(prefs)
+  }
   window.dispatchEvent(new Event('ns_notifs_updated'))
 }
 
 export const markAllAsRead = () => {
-  const notifs = getNotifications()
-  const updated = notifs.map(n => ({ ...n, read: true }))
-  localStorage.setItem(KEYS.NOTIFS, JSON.stringify(updated))
+  const prefs = getNotifPrefs()
+  const allIds = getNotifications().map(n => n.id)
+  prefs.readIds = Array.from(new Set([...prefs.readIds, ...allIds]))
+  saveNotifPrefs(prefs)
   window.dispatchEvent(new Event('ns_notifs_updated'))
 }
 
 export const removeNotification = (id) => {
-  const notifs = getNotifications()
-  const updated = notifs.filter(n => n.id !== id)
-  localStorage.setItem(KEYS.NOTIFS, JSON.stringify(updated))
+  const prefs = getNotifPrefs()
+  if (!prefs.dismissedIds.includes(id)) {
+    prefs.dismissedIds.push(id)
+    saveNotifPrefs(prefs)
+  }
   window.dispatchEvent(new Event('ns_notifs_updated'))
 }
 
