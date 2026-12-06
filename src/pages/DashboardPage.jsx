@@ -393,7 +393,7 @@ const DashboardPage = () => {
 
             <div className="db-profile-card">
               <div className="db-profile-card__avatar">
-                {user.picture ? <img src={user.picture} alt={displayName} /> : <span>{initials}</span>}
+                {(user.picture || profile?.photoDataUrl) ? <img src={user.picture || profile.photoDataUrl} alt={displayName} /> : <span>{initials}</span>}
                 {profile && (
                   <div className="db-profile-card__badge">
                     <svg width="9" height="9" viewBox="0 0 24 24" fill="white"><path d="M20 6L9 17l-5-5"/></svg>

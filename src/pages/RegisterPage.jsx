@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import { useToast } from '../components/Toast'
 import GoogleAuthFlow from '../components/GoogleAuthFlow'
-import { setUser } from '../utils/userStore'
+import { loginAndRestoreAccount } from '../utils/userStore'
 import './AuthPages.css'
 
 const states = [
@@ -233,18 +233,29 @@ const RegisterPage = () => {
       return
     }
     setLoading(true)
-    toast.show({ type: 'info', title: 'Creating account...', message: 'Setting up your NammaSeva profile.' })
-    await new Promise(r => setTimeout(r, 1800))
-    setLoading(false)
-    // Save real user data from the form
-    setUser({
+    toast.show({ type: 'info', title: 'Checking account...', message: 'Setting up or restoring your NammaSeva profile.' })
+    const stateLabelMap = {
+      'karnataka': 'Karnataka',
+      'tamil-nadu': 'Tamil Nadu',
+      'andhra-pradesh': 'Andhra Pradesh',
+      'telangana': 'Telangana',
+      'kerala': 'Kerala',
+    }
+    const result = await loginAndRestoreAccount({
       name: form.fullName.trim(),
       email: form.email.trim(),
       phone: form.phone.trim(),
+      state: stateLabelMap[form.state] || '',
       loginMethod: 'email',
     })
-    toast.show({ type: 'success', title: 'Account Created! 🎉', message: "Let's complete your profile to find the best schemes!" })
-    setTimeout(() => navigate('/profile-setup'), 1200)
+    setLoading(false)
+    if (result.hasProfile) {
+      toast.show({ type: 'success', title: 'Welcome Back! 🎉', message: 'Your existing profile & saved schemes were restored automatically!' })
+      setTimeout(() => navigate('/dashboard'), 900)
+    } else {
+      toast.show({ type: 'success', title: 'Account Created! 🎉', message: "Let's complete your profile once to find the best schemes!" })
+      setTimeout(() => navigate('/profile-setup'), 900)
+    }
   }
 
   const fieldProps = (name) => ({
@@ -265,20 +276,29 @@ const RegisterPage = () => {
         <GoogleAuthFlow
           mode="register"
           onClose={() => setShowGoogleModal(false)}
-          onSuccess={(account) => {
+          onSuccess={async (account) => {
             setShowGoogleModal(false)
-            setUser({
+            const result = await loginAndRestoreAccount({
               name: account.name || account.given_name || 'User',
               email: account.email || '',
               picture: account.picture || null,
               loginMethod: 'google',
             })
-            toast.show({
-              type: 'success',
-              title: `Account created! 🎉`,
-              message: `Registered as ${account.email}. Let's set up your profile!`,
-            })
-            setTimeout(() => navigate('/profile-setup'), 1200)
+            if (result.hasProfile) {
+              toast.show({
+                type: 'success',
+                title: `Welcome back! 🎉`,
+                message: `Existing profile restored for ${account.email}. Taking you to dashboard…`,
+              })
+              setTimeout(() => navigate('/dashboard'), 900)
+            } else {
+              toast.show({
+                type: 'success',
+                title: `Account created! 🎉`,
+                message: `Registered as ${account.email}. Let's set up your profile!`,
+              })
+              setTimeout(() => navigate('/profile-setup'), 900)
+            }
           }}
         />
       )}

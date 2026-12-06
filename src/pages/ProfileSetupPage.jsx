@@ -86,12 +86,12 @@ const ProfileSetupPage = () => {
   const [step, setStep] = useState(1)
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState({})
-  const [photoPreview, setPhotoPreview] = useState(null)
-  const [dragOver, setDragOver] = useState(false)
-
   const savedUser    = getUser()
   const savedProfile = getProfile()          // existing saved profile (if editing)
   const isEditing    = !!savedProfile        // true when coming back to update
+
+  const [photoPreview, setPhotoPreview] = useState(() => savedProfile?.photoDataUrl || null)
+  const [dragOver, setDragOver] = useState(false)
 
   const [form, setForm] = useState(() => {
     if (savedProfile) {
@@ -101,10 +101,11 @@ const ProfileSetupPage = () => {
         dob:           savedProfile.dob           || '',
         gender:        savedProfile.gender        || '',
         maritalStatus: savedProfile.maritalStatus || '',
-        photo:         null,                         // can't restore File object
-        state:         savedProfile.state         || '',
+        photo:         null,
+        photoDataUrl:  savedProfile.photoDataUrl  || '',
+        state:         savedProfile.state         || savedUser?.state || '',
         district:      savedProfile.district      || '',
-        pincode:       savedProfile.pincode        || '',
+        pincode:       savedProfile.pincode       || '',
         language:      savedProfile.language      || '',
         caste:         savedProfile.caste         || '',
         familySize:    savedProfile.familySize    ?? 3,
@@ -113,11 +114,11 @@ const ProfileSetupPage = () => {
         interests:     savedProfile.interests     || [],
       }
     }
-    // ── New user: only pre-fill name from login ──
+    // ── New user: pre-fill name & state from registration/login ──
     return {
       fullName: savedUser?.name || '',
-      dob: '', gender: '', maritalStatus: '', photo: null,
-      state: '', district: '', pincode: '', language: '',
+      dob: '', gender: '', maritalStatus: '', photo: null, photoDataUrl: '',
+      state: savedUser?.state || '', district: '', pincode: '', language: '',
       caste: '', familySize: 3, income: '', occupation: '',
       interests: [],
     }
@@ -138,6 +139,17 @@ const ProfileSetupPage = () => {
     const url = URL.createObjectURL(file)
     setPhotoPreview(url)
     set('photo', file)
+
+    // Store base64 preview if small enough (< 250KB) so avatar survives logouts/reloads
+    if (file.size <= 250 * 1024) {
+      const reader = new FileReader()
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          set('photoDataUrl', reader.result)
+        }
+      }
+      reader.readAsDataURL(file)
+    }
   }, [])
 
   const onDrop = (e) => {
@@ -230,6 +242,7 @@ const ProfileSetupPage = () => {
       income:        form.income,
       occupation:    form.occupation,
       interests:     form.interests,
+      photoDataUrl:  form.photoDataUrl || '',
     })
     setSaving(false)
     toast.show({

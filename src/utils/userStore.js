@@ -17,61 +17,228 @@ const KEYS = {
 const normalizeKey = (val) =>
   String(val || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '_')
 
-/* ── Helper: Normalized Persistent User Key (with email/phone alias resolution) ── */
+const normalizeEmail = (val) => String(val || '').toLowerCase().trim()
+
+const normalizePhone = (val) => {
+  const digits = String(val || '').replace(/\D/g, '')
+  return digits.length >= 10 ? digits.slice(-10) : digits
+}
+
+/* ── Helper: Normalized Persistent User Key (with email + 10-digit phone alias resolution) ── */
 export const getUserKey = (user) => {
   const u = user || getUser()
   if (!u) return 'default_user'
-  if (u.email) return normalizeKey(u.email)
+  if (u.email) return normalizeKey(normalizeEmail(u.email))
   if (u.phone) {
-    const phoneKey = normalizeKey(u.phone)
-    const aliased = localStorage.getItem(`ns_alias_${phoneKey}`)
+    const p10 = normalizePhone(u.phone)
+    const aliased = localStorage.getItem(`ns_alias_${p10}`) || localStorage.getItem(`ns_alias_${normalizeKey(u.phone)}`)
     if (aliased) return aliased
-    return phoneKey
+    return `phone_${p10 || normalizeKey(u.phone)}`
   }
   const raw = u.id || u.name || 'default_user'
   return normalizeKey(raw)
 }
 
-/* ── Auth (name + email set at login/register) ── */
+/* ── Push Unified Snapshot to Local Account Store + Supabase Cloud ── */
+const syncUnifiedAccountToStore = (userOverride) => {
+  const user = userOverride || getUser()
+  if (!user) return
+  const key = getUserKey(user)
+  if (!key || key === 'default_user') return
+
+  const profile = (() => {
+    try { return JSON.parse(localStorage.getItem(KEYS.PROFILE)) || null } catch { return null }
+  })()
+  const savedSchemes = getSavedSchemes()
+  const applications = getApplications()
+
+  // Link 10-digit phone alias -> canonical email key
+  if (user.email && user.phone) {
+    const p10 = normalizePhone(user.phone)
+    if (p10) localStorage.setItem(`ns_alias_${p10}`, key)
+    localStorage.setItem(`ns_alias_${normalizeKey(user.phone)}`, key)
+  }
+
+  const snapshot = {
+    accountKey: key,
+    user,
+    profile,
+    savedSchemes,
+    applications,
+    updatedAt: new Date().toISOString(),
+  }
+  localStorage.setItem(`ns_account_${key}`, JSON.stringify(snapshot))
+  if (profile) localStorage.setItem(`ns_profile_${key}`, JSON.stringify(profile))
+  localStorage.setItem(`ns_saved_${key}`, JSON.stringify(savedSchemes))
+  localStorage.setItem(`ns_apps_${key}`, JSON.stringify(applications))
+
+  // Non-blocking cloud upsert to Supabase citizen_accounts
+  if (isSupabaseConfigured() && supabase) {
+    supabase.from('citizen_accounts').upsert({
+      account_key: key,
+      full_name: profile?.fullName || user.name || '',
+      email: user.email ? normalizeEmail(user.email) : null,
+      phone: user.phone ? normalizePhone(user.phone) : null,
+      profile,
+      saved_schemes: savedSchemes,
+      applications,
+      updated_at: snapshot.updatedAt,
+    }).then(({ error }) => {
+      if (error) console.warn('Supabase citizen_accounts sync error:', error.message)
+    })
+  }
+}
+
+/* ── Apply Restored Snapshot into Active Session ── */
+const applySnapshotToSession = (key, snapshot, fallbackUser) => {
+  const mergedUser = {
+    ...(snapshot?.user || {}),
+    ...(fallbackUser || {}),
+    name: fallbackUser?.name && fallbackUser.name !== fallbackUser.email?.split('@')[0]
+      ? fallbackUser.name
+      : (snapshot?.user?.name || snapshot?.profile?.fullName || fallbackUser?.name || 'Citizen'),
+    email: fallbackUser?.email || snapshot?.user?.email || '',
+    phone: fallbackUser?.phone || snapshot?.user?.phone || '',
+  }
+  localStorage.setItem(KEYS.USER, JSON.stringify(mergedUser))
+
+  if (mergedUser.email && mergedUser.phone) {
+    const p10 = normalizePhone(mergedUser.phone)
+    if (p10) localStorage.setItem(`ns_alias_${p10}`, key)
+  }
+
+  if (snapshot?.profile && Object.keys(snapshot.profile).length > 0) {
+    localStorage.setItem(KEYS.PROFILE, JSON.stringify(snapshot.profile))
+    localStorage.setItem(`ns_profile_${key}`, JSON.stringify(snapshot.profile))
+  } else {
+    const legacyProfile = localStorage.getItem(`ns_profile_${key}`)
+    if (legacyProfile) localStorage.setItem(KEYS.PROFILE, legacyProfile)
+    else localStorage.removeItem(KEYS.PROFILE)
+  }
+
+  if (Array.isArray(snapshot?.savedSchemes)) {
+    localStorage.setItem(KEYS.SAVED, JSON.stringify(snapshot.savedSchemes))
+    localStorage.setItem(`ns_saved_${key}`, JSON.stringify(snapshot.savedSchemes))
+  } else {
+    const legacySaved = localStorage.getItem(`ns_saved_${key}`)
+    if (legacySaved) localStorage.setItem(KEYS.SAVED, legacySaved)
+    else localStorage.removeItem(KEYS.SAVED)
+  }
+
+  if (Array.isArray(snapshot?.applications)) {
+    localStorage.setItem(KEYS.APPLICATIONS, JSON.stringify(snapshot.applications))
+    localStorage.setItem(`ns_apps_${key}`, JSON.stringify(snapshot.applications))
+  } else {
+    const legacyApps = localStorage.getItem(`ns_apps_${key}`)
+    if (legacyApps) localStorage.setItem(KEYS.APPLICATIONS, legacyApps)
+    else localStorage.removeItem(KEYS.APPLICATIONS)
+  }
+
+  window.dispatchEvent(new Event('ns_saved_updated'))
+  window.dispatchEvent(new Event('ns_apps_updated'))
+  window.dispatchEvent(new Event('ns_notifs_updated'))
+
+  return {
+    user: mergedUser,
+    profile: getProfile(),
+    hasProfile: Boolean(snapshot?.profile && Object.keys(snapshot.profile).length > 0),
+  }
+}
+
+/* ── Auth (name + email + phone) ── */
 export const getUser = () => {
   try { return JSON.parse(localStorage.getItem(KEYS.USER)) || null }
   catch { return null }
 }
 
 export const setUser = (data) => {
-  localStorage.setItem(KEYS.USER, JSON.stringify(data))
-
-  // Link phone -> email alias if both are present (e.g. during registration)
-  if (data?.email && data?.phone) {
-    localStorage.setItem(`ns_alias_${normalizeKey(data.phone)}`, normalizeKey(data.email))
+  const cleanData = {
+    ...data,
+    email: data?.email ? normalizeEmail(data.email) : '',
+    phone: data?.phone ? normalizePhone(data.phone) : '',
   }
-
-  // Seamlessly restore this specific user's profile and tracked records
-  const key = getUserKey(data)
+  const key = getUserKey(cleanData)
+  let existingSnapshot = null
   try {
-    const userProfileStr = localStorage.getItem(`ns_profile_${key}`)
-    if (userProfileStr) {
-      localStorage.setItem(KEYS.PROFILE, userProfileStr)
-    } else {
-      localStorage.removeItem(KEYS.PROFILE)
-    }
+    existingSnapshot = JSON.parse(localStorage.getItem(`ns_account_${key}`))
+  } catch { existingSnapshot = null }
 
-    const userSavedStr = localStorage.getItem(`ns_saved_${key}`)
-    if (userSavedStr) {
-      localStorage.setItem(KEYS.SAVED, userSavedStr)
-    } else {
-      localStorage.removeItem(KEYS.SAVED)
-    }
-
-    const userAppsStr = localStorage.getItem(`ns_apps_${key}`)
-    if (userAppsStr) {
-      localStorage.setItem(KEYS.APPLICATIONS, userAppsStr)
-    } else {
-      localStorage.removeItem(KEYS.APPLICATIONS)
-    }
-  } catch (err) {
-    console.warn('Could not restore user profile on login:', err)
+  if (!existingSnapshot) {
+    // Check legacy keys
+    try {
+      const p = JSON.parse(localStorage.getItem(`ns_profile_${key}`))
+      const s = JSON.parse(localStorage.getItem(`ns_saved_${key}`))
+      const a = JSON.parse(localStorage.getItem(`ns_apps_${key}`))
+      if (p || s || a) existingSnapshot = { user: cleanData, profile: p, savedSchemes: s || [], applications: a || [] }
+    } catch { /* ignore */ }
   }
+
+  const res = applySnapshotToSession(key, existingSnapshot, cleanData)
+  syncUnifiedAccountToStore(res.user)
+  return res
+}
+
+/* ── Login / Re-Register & Cloud Restore (by Email or Phone) ── */
+export const loginAndRestoreAccount = async (userData) => {
+  const cleanEmail = userData?.email ? normalizeEmail(userData.email) : ''
+  const cleanPhone = userData?.phone ? normalizePhone(userData.phone) : ''
+  const cleanUser = { ...userData, email: cleanEmail, phone: cleanPhone }
+
+  // First apply whatever is already saved locally
+  const localRes = setUser(cleanUser)
+  const key = getUserKey(localRes.user)
+
+  // Try fetching latest record from Supabase citizen_accounts (2.5s timeout so login stays fast offline)
+  if (isSupabaseConfigured() && supabase) {
+    try {
+      const queryPromise = (async () => {
+        let query = supabase.from('citizen_accounts').select('*')
+        if (cleanEmail && cleanPhone) {
+          query = query.or(`account_key.eq.${key},email.eq.${cleanEmail},phone.eq.${cleanPhone}`)
+        } else if (cleanEmail) {
+          query = query.or(`account_key.eq.${key},email.eq.${cleanEmail}`)
+        } else if (cleanPhone) {
+          query = query.or(`account_key.eq.${key},phone.eq.${cleanPhone}`)
+        } else {
+          query = query.eq('account_key', key)
+        }
+        return await query.limit(1).maybeSingle()
+      })()
+
+      const timeoutPromise = new Promise(resolve => setTimeout(() => resolve({ data: null }), 2500))
+      const { data: cloudRow } = await Promise.race([queryPromise, timeoutPromise])
+
+      if (cloudRow) {
+        const cloudKey = cloudRow.account_key || key
+        const cloudSnapshot = {
+          user: {
+            name: cloudRow.full_name || localRes.user.name,
+            email: cloudRow.email || cleanEmail,
+            phone: cloudRow.phone || cleanPhone,
+            state: cloudRow.profile?.state || cleanUser.state || '',
+            loginMethod: cleanUser.loginMethod || 'email',
+          },
+          profile: cloudRow.profile || localRes.profile,
+          savedSchemes: Array.isArray(cloudRow.saved_schemes) && cloudRow.saved_schemes.length > 0
+            ? cloudRow.saved_schemes
+            : getSavedSchemes(),
+          applications: Array.isArray(cloudRow.applications) && cloudRow.applications.length > 0
+            ? cloudRow.applications
+            : getApplications(),
+        }
+        const restored = applySnapshotToSession(cloudKey, cloudSnapshot, cleanUser)
+        localStorage.setItem(`ns_account_${cloudKey}`, JSON.stringify({ accountKey: cloudKey, ...cloudSnapshot }))
+        if (cloudSnapshot.user.phone) {
+          localStorage.setItem(`ns_alias_${normalizePhone(cloudSnapshot.user.phone)}`, cloudKey)
+        }
+        return restored
+      }
+    } catch (err) {
+      console.warn('Cloud account restore skipped:', err)
+    }
+  }
+
+  return localRes
 }
 
 /* ── Profile (filled in profile setup wizard) ── */
@@ -84,6 +251,14 @@ export const getProfile = () => {
     if (!user) return null
     const key = getUserKey(user)
     if (key) {
+      const acctStr = localStorage.getItem(`ns_account_${key}`)
+      if (acctStr) {
+        const parsed = JSON.parse(acctStr)
+        if (parsed?.profile) {
+          localStorage.setItem(KEYS.PROFILE, JSON.stringify(parsed.profile))
+          return parsed.profile
+        }
+      }
       const userProfileStr = localStorage.getItem(`ns_profile_${key}`)
       if (userProfileStr) {
         localStorage.setItem(KEYS.PROFILE, userProfileStr)
@@ -99,33 +274,36 @@ export const getProfile = () => {
 export const setProfile = (data) => {
   localStorage.setItem(KEYS.PROFILE, JSON.stringify(data))
 
-  // Persist permanently per user key so logout NEVER erases it
+  // Persist permanently locally + in unified cloud account
   const user = getUser()
   const key = getUserKey(user)
   if (key) {
     localStorage.setItem(`ns_profile_${key}`, JSON.stringify(data))
   }
+  // Keep user's display name synced with their profile fullName
+  if (user && data?.fullName && user.name !== data.fullName) {
+    localStorage.setItem(KEYS.USER, JSON.stringify({ ...user, name: data.fullName }))
+  }
+  syncUnifiedAccountToStore()
 
-  // Cloud sync if Supabase is connected
-  if (isSupabaseConfigured() && supabase) {
-    if (user?.id) {
-      supabase.from('profiles').upsert({
-        id: user.id,
-        full_name: data.fullName,
-        dob: data.dob,
-        gender: data.gender,
-        marital_status: data.maritalStatus,
-        state: data.state,
-        district: data.district,
-        language: data.language,
-        caste: data.caste,
-        income: data.income,
-        occupation: data.occupation,
-        interests: data.interests || []
-      }).then(({ error }) => {
-        if (error) console.warn('Supabase profile sync error:', error)
-      })
-    }
+  // Also sync legacy profiles table if user has Supabase auth UUID
+  if (isSupabaseConfigured() && supabase && user?.id) {
+    supabase.from('profiles').upsert({
+      id: user.id,
+      full_name: data.fullName,
+      dob: data.dob,
+      gender: data.gender,
+      marital_status: data.maritalStatus,
+      state: data.state,
+      district: data.district,
+      language: data.language,
+      caste: data.caste,
+      income: data.income,
+      occupation: data.occupation,
+      interests: data.interests || []
+    }).then(({ error }) => {
+      if (error) console.warn('Supabase profile sync error:', error)
+    })
   }
 }
 
@@ -145,23 +323,10 @@ export const getProfileCompletion = () => {
 
 /* ── Sign out ── */
 export const clearUser = () => {
-  // Preserve current user's profile & data under user key before clearing active session
-  const user = getUser()
-  const key = getUserKey(user)
-  const currentProfile = getProfile()
-  if (currentProfile && key && key !== 'default_user') {
-    localStorage.setItem(`ns_profile_${key}`, JSON.stringify(currentProfile))
-  }
-  const currentSaved = localStorage.getItem(KEYS.SAVED)
-  if (currentSaved && key && key !== 'default_user') {
-    localStorage.setItem(`ns_saved_${key}`, currentSaved)
-  }
-  const currentApps = localStorage.getItem(KEYS.APPLICATIONS)
-  if (currentApps && key && key !== 'default_user') {
-    localStorage.setItem(`ns_apps_${key}`, currentApps)
-  }
+  // Preserve complete snapshot before clearing active session keys
+  syncUnifiedAccountToStore()
 
-  // Clear active session keys cleanly so different accounts stay isolated
+  // Clear active session keys only so different accounts stay isolated while stored records remain safe
   localStorage.removeItem(KEYS.USER)
   localStorage.removeItem(KEYS.PROFILE)
   localStorage.removeItem(KEYS.SAVED)
@@ -549,6 +714,7 @@ export const saveScheme = (scheme) => {
   localStorage.setItem(KEYS.SAVED, JSON.stringify(updated))
   const key = getUserKey()
   if (key) localStorage.setItem(`ns_saved_${key}`, JSON.stringify(updated))
+  syncUnifiedAccountToStore()
   window.dispatchEvent(new Event('ns_saved_updated'))
 
   // Cloud sync if Supabase is connected
@@ -578,6 +744,7 @@ export const removeSavedScheme = (id) => {
   localStorage.setItem(KEYS.SAVED, JSON.stringify(updated))
   const key = getUserKey()
   if (key) localStorage.setItem(`ns_saved_${key}`, JSON.stringify(updated))
+  syncUnifiedAccountToStore()
   window.dispatchEvent(new Event('ns_saved_updated'))
 
   // Cloud sync if Supabase is connected
@@ -650,6 +817,7 @@ export const saveApplication = (application) => {
   localStorage.setItem(KEYS.APPLICATIONS, JSON.stringify(updated))
   const key = getUserKey()
   if (key) localStorage.setItem(`ns_apps_${key}`, JSON.stringify(updated))
+  syncUnifiedAccountToStore()
   window.dispatchEvent(new Event('ns_apps_updated'))
 
   // Cloud sync if Supabase is connected
@@ -720,6 +888,7 @@ export const updateApplicationStatus = (id, newStatus) => {
   localStorage.setItem(KEYS.APPLICATIONS, JSON.stringify(updated))
   const key = getUserKey()
   if (key) localStorage.setItem(`ns_apps_${key}`, JSON.stringify(updated))
+  syncUnifiedAccountToStore()
   window.dispatchEvent(new Event('ns_apps_updated'))
 
   // Cloud sync if Supabase is connected
@@ -745,6 +914,7 @@ export const deleteApplication = (id) => {
   localStorage.setItem(KEYS.APPLICATIONS, JSON.stringify(updated))
   const key = getUserKey()
   if (key) localStorage.setItem(`ns_apps_${key}`, JSON.stringify(updated))
+  syncUnifiedAccountToStore()
   window.dispatchEvent(new Event('ns_apps_updated'))
 
   // Cloud sync if Supabase is connected
@@ -759,57 +929,14 @@ export const deleteApplication = (id) => {
 
 /* ─────────────────────────────────────────────
    INITIAL SUPABASE CLOUD SYNC
-   Pulls down latest cloud records into local cache
+   Restores current logged-in citizen's cloud snapshot
 ───────────────────────────────────────────── */
 export const syncWithSupabase = async () => {
   if (!isSupabaseConfigured() || !supabase) return false
+  const user = getUser()
+  if (!user) return false
   try {
-    // 1. Sync applications
-    const { data: appsData, error: appsError } = await supabase
-      .from('applications')
-      .select('*')
-      .order('created_at', { ascending: false })
-    
-    if (!appsError && appsData && appsData.length > 0) {
-      const mappedApps = appsData.map(a => ({
-        id: a.id,
-        schemeId: a.scheme_id,
-        schemeName: a.scheme_name,
-        category: a.category,
-        categoryColor: a.category_color,
-        referenceNo: a.reference_no,
-        status: a.status,
-        appliedDate: a.applied_date,
-        lastUpdated: a.last_updated,
-        timeline: a.timeline,
-        notes: a.notes
-      }))
-      localStorage.setItem(KEYS.APPLICATIONS, JSON.stringify(mappedApps))
-      window.dispatchEvent(new Event('ns_apps_updated'))
-    }
-
-    // 2. Sync saved schemes
-    const { data: savedData, error: savedError } = await supabase
-      .from('saved_schemes')
-      .select('*')
-    
-    if (!savedError && savedData && savedData.length > 0) {
-      const mappedSaved = savedData.map(s => ({
-        id: s.scheme_id,
-        name: s.scheme_name,
-        category: s.category,
-        categoryColor: s.category_color,
-        type: s.type,
-        matchScore: s.match_score,
-        deadline: s.deadline,
-        description: s.description,
-        state: s.state,
-        savedDate: s.saved_date
-      }))
-      localStorage.setItem(KEYS.SAVED, JSON.stringify(mappedSaved))
-      window.dispatchEvent(new Event('ns_saved_updated'))
-    }
-
+    await loginAndRestoreAccount(user)
     return true
   } catch (err) {
     console.warn('Sync with Supabase failed:', err)

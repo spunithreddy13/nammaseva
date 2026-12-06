@@ -122,3 +122,23 @@ CREATE TRIGGER update_profiles_updated_at
   BEFORE UPDATE ON public.profiles
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
+
+-- 7. UNIFIED CITIZEN ACCOUNTS TABLE (Email / Phone Cross-Device Persistence)
+-- Allows instant profile, saved schemes & applications restoration across any browser/device
+CREATE TABLE IF NOT EXISTS public.citizen_accounts (
+  account_key TEXT PRIMARY KEY,
+  full_name TEXT,
+  email TEXT,
+  phone TEXT,
+  profile JSONB DEFAULT NULL,
+  saved_schemes JSONB DEFAULT '[]'::jsonb,
+  applications JSONB DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.citizen_accounts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow citizen_accounts access"
+  ON public.citizen_accounts FOR ALL
+  USING (true)
+  WITH CHECK (true);

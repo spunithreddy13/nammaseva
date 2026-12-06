@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import { useToast } from '../components/Toast'
 import GoogleAuthFlow from '../components/GoogleAuthFlow'
-import { setUser } from '../utils/userStore'
+import { loginAndRestoreAccount } from '../utils/userStore'
 import './AuthPages.css'
 
 /* ── Icons outside component to prevent remount ── */
@@ -123,27 +123,29 @@ const LoginPage = () => {
       return
     }
     setLoading(true)
-    toast.show({ type: 'info', title: 'Signing in...', message: 'Verifying your credentials.' })
-    await new Promise(r => setTimeout(r, 1500))
-    setLoading(false)
-    // Save the identifier as the display name (email/phone)
+    toast.show({ type: 'info', title: 'Signing in...', message: 'Restoring your profile & saved schemes.' })
     const isEmail = form.identifier.includes('@')
-    setUser({
+    const result = await loginAndRestoreAccount({
       name: isEmail ? form.identifier.split('@')[0] : form.identifier,
       email: isEmail ? form.identifier : '',
       phone: !isEmail ? form.identifier : '',
       loginMethod: 'email',
     })
-    toast.show({ type: 'success', title: 'Welcome back! 🎉', message: 'Login successful. Taking you to your dashboard.' })
-    setTimeout(() => navigate('/dashboard'), 1000)
+    setLoading(false)
+    toast.show({
+      type: 'success',
+      title: `Welcome back, ${result.user?.name?.split(' ')[0] || 'Citizen'}! 🎉`,
+      message: result.hasProfile ? 'Your saved profile and schemes are loaded.' : 'Login successful. Taking you to your dashboard.',
+    })
+    setTimeout(() => navigate('/dashboard'), 800)
   }
 
   const handleGoogle = () => {
     setShowGoogleModal(true)
   }
 
-  const handleGoogleSuccess = (account) => {
-    setUser({
+  const handleGoogleSuccess = async (account) => {
+    const result = await loginAndRestoreAccount({
       name: account.name || account.given_name || 'User',
       email: account.email || '',
       picture: account.picture || null,
@@ -151,11 +153,13 @@ const LoginPage = () => {
     })
     toast.show({
       type: 'success',
-      title: `Welcome, ${account.given_name || account.name?.split(' ')[0]}! 🎉`,
-      message: `Signed in as ${account.email}. Taking you to your dashboard…`,
+      title: `Welcome, ${account.given_name || result.user?.name?.split(' ')[0]}! 🎉`,
+      message: result.hasProfile
+        ? `Signed in as ${account.email}. Saved profile restored!`
+        : `Signed in as ${account.email}. Taking you to your dashboard…`,
     })
     setShowGoogleModal(false)
-    setTimeout(() => navigate('/dashboard'), 1200)
+    setTimeout(() => navigate('/dashboard'), 900)
   }
 
   const handleAadhaar = () => {
