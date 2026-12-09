@@ -319,7 +319,7 @@ const DashboardPage = () => {
   // Display name: prefer profile full name, else user name from login
   const displayName = profile?.fullName || user?.name || 'User'
   const firstName = displayName.split(' ')[0]
-  const initials = displayName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
+  const initials = displayName.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'U'
 
   if (!user) return null
 

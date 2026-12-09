@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { getSchemeById, getSimilarSchemes, checkCriterion } from '../data/schemes'
-import { getProfile, calculateMatch, isSchemesSaved, saveScheme, removeSavedScheme, saveApplication, getApplications } from '../utils/userStore'
+import { getUser, getProfile, calculateMatch, isSchemesSaved, saveScheme, removeSavedScheme, saveApplication, getApplications } from '../utils/userStore'
 import ApplyHelperBot from '../components/ApplyHelperBot'
 import KioskDocumentSlip from '../components/KioskDocumentSlip'
+import InteractiveApplyDemo from '../components/InteractiveApplyDemo'
 import { useToast } from '../components/Toast'
 import useTranslation from '../hooks/useTranslation'
 import useVoiceReader from '../hooks/useVoiceReader'
@@ -85,6 +86,7 @@ const SchemeDetailPage = () => {
   const [searchParams] = useSearchParams()
   const toast = useToast()
   const scheme   = getSchemeById(id)
+  const user     = getUser()
   const profile  = getProfile()
   const matchScore = scheme ? calculateMatch(scheme.id, profile) : null
   const similar  = scheme ? getSimilarSchemes(scheme) : []
@@ -92,6 +94,7 @@ const SchemeDetailPage = () => {
   const { t, lang } = useTranslation()
   const { speak, stop, isSpeaking } = useVoiceReader()
   const [showKioskSlip, setShowKioskSlip] = useState(false)
+  const [showApplyDemo, setShowApplyDemo] = useState(false)
   const [refInput, setRefInput] = useState('')
   const [copiedField, setCopiedField] = useState('')
 
@@ -203,13 +206,6 @@ const SchemeDetailPage = () => {
   }
 
   const targetApplyUrl = scheme?.directApplyUrl || scheme?.officialUrl
-
-  const handleOpenOfficial = (e) => {
-    if (e) e.preventDefault()
-    if (targetApplyUrl) {
-      window.open(targetApplyUrl, '_blank', 'noopener,noreferrer')
-    }
-  }
 
   const handleCopyField = async (label, value) => {
     if (!value) return
@@ -535,11 +531,12 @@ const SchemeDetailPage = () => {
                 </div>
 
                 <div style={{ display: 'flex', gap: '12px', marginTop: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button
-                    type="button"
+                  <a
+                    href={targetApplyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="sdp-apply-btn"
                     style={{ flex: '1 1 240px', marginTop: 0 }}
-                    onClick={handleOpenOfficial}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
@@ -547,6 +544,21 @@ const SchemeDetailPage = () => {
                       <line x1="10" y1="14" x2="21" y2="3"/>
                     </svg>
                     {scheme.directApplyLabel ? `Open ${scheme.directApplyLabel} ↗` : `Apply on Official Portal (${domainName}) ↗`}
+                  </a>
+                  <button
+                    type="button"
+                    className="sdp-apply-btn"
+                    style={{
+                      flex: '0 0 auto',
+                      marginTop: 0,
+                      background: '#eff6ff',
+                      color: '#1d4ed8',
+                      border: '1.5px solid #3b82f6',
+                      boxShadow: 'none'
+                    }}
+                    onClick={() => setShowApplyDemo(true)}
+                  >
+                    Guided Apply Demo 📝
                   </button>
                   <button
                     type="button"
@@ -581,16 +593,20 @@ const SchemeDetailPage = () => {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '700', color: '#0B2D6B', fontSize: '13.5px', flexWrap: 'wrap' }}>
                       <span>🏛️</span>
-                      <span>Direct Application Route: <a href={targetApplyUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#0B2D6B', textDecoration: 'underline', wordBreak: 'break-all' }}>{targetApplyUrl}</a></span>
-                      <span style={{ background: '#dcfce7', color: '#15803d', fontSize: '11px', padding: '2px 8px', borderRadius: '100px', fontWeight: '700' }}>✓ Direct Form Link</span>
+                      <span>Direct Portal URL: <a href={targetApplyUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#0B2D6B', textDecoration: 'underline', wordBreak: 'break-all' }}>{targetApplyUrl}</a></span>
+                      <span style={{ background: '#dcfce7', color: '#15803d', fontSize: '11px', padding: '2px 8px', borderRadius: '100px', fontWeight: '700' }}>✓ Live Official Site</span>
                     </div>
                     <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
-                      Bypasses general homepages and opens the official registration/application screen directly in a new tab.
+                      Official government portals require live Aadhaar OTP at final submission. If deep-link is slow, open{' '}
+                      <a href={scheme.officialUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#0B2D6B', fontWeight: '600', textDecoration: 'underline' }}>
+                        Main Official Portal ↗
+                      </a>.
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleOpenOfficial}
+                  <a
+                    href={targetApplyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     style={{
                       background: '#0B2D6B',
                       color: '#fff',
@@ -602,11 +618,12 @@ const SchemeDetailPage = () => {
                       fontSize: '12.5px',
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '6px'
+                      gap: '6px',
+                      textDecoration: 'none'
                     }}
                   >
-                    Launch Direct Form ↗
-                  </button>
+                    Open in New Tab ↗
+                  </a>
                 </div>
 
                 {/* Quick-Copy Profile Helper for Filling the Govt Form */}
@@ -772,16 +789,26 @@ const SchemeDetailPage = () => {
           </div>
 
           {/* Quick Action */}
-          <button
-            type="button"
+          <a
+            href={targetApplyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
             className="sdp-apply-btn-sidebar"
-            onClick={handleOpenOfficial}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
               <polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
             </svg>
             Apply on Official Site ({domainName}) ↗
+          </a>
+
+          <button
+            type="button"
+            className="sdp-apply-btn-sidebar"
+            style={{ marginTop: '8px', background: '#eff6ff', color: '#1d4ed8', border: '1.5px solid #3b82f6' }}
+            onClick={() => setShowApplyDemo(true)}
+          >
+            Guided Apply Demo 📝
           </button>
 
           <button className="sdp-apply-btn-sidebar" style={{ marginTop: '8px', background: '#ecfdf5', color: '#059669', border: '1px solid #10b981' }} onClick={() => setShowHelperBot(true)}>
@@ -864,6 +891,18 @@ const SchemeDetailPage = () => {
       
       {showHelperBot && <ApplyHelperBot scheme={scheme} onClose={() => setShowHelperBot(false)} />}
       {showKioskSlip && <KioskDocumentSlip scheme={scheme} profile={profile} onClose={() => setShowKioskSlip(false)} />}
+      {showApplyDemo && (
+        <InteractiveApplyDemo
+          scheme={scheme}
+          profile={profile}
+          user={user}
+          onSuccess={(refNo) => {
+            setApplied(true)
+            toast.show({ type: 'success', title: 'Application Logged!', message: `Reference ${refNo} saved to My Applications.` })
+          }}
+          onClose={() => setShowApplyDemo(false)}
+        />
+      )}
     </div>
   )
 }

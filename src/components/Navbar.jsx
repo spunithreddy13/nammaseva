@@ -13,16 +13,16 @@ const Navbar = () => {
   const navigate = useNavigate()
   const isSolidNavbar = ['/login', '/register', '/dashboard', '/notifications', '/profile-setup', '/schemes', '/applications', '/saved', '/feedback'].includes(location.pathname) || location.pathname.startsWith('/scheme')
   const user = getUser()
-  const userEmail = user?.email
+  const isLoggedIn = Boolean(user)
 
   const { lang, changeLang } = useLanguage()
   const { t } = useTranslation()
 
   const updateNotifCount = React.useCallback(() => {
-    if (!userEmail) return
+    if (!isLoggedIn) return
     const notifs = getNotifications()
     setUnreadCount(notifs.filter(n => !n.read).length)
-  }, [userEmail])
+  }, [isLoggedIn])
 
   useEffect(() => {
     updateNotifCount()

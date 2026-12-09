@@ -198,15 +198,15 @@ const HeroSection = () => {
             <div className="hero__float-icon">✅</div>
             <div className="hero__float-text">
               <strong>Scheme Matched!</strong>
-              <span>PM Fasal Bima Yojana</span>
+              <span>PM-KISAN Samman Nidhi</span>
             </div>
           </div>
 
           <div className="hero__float-badge hero__float-badge--br animate-float" style={{ animationDelay: '1s' }}>
             <div className="hero__float-icon">🎉</div>
             <div className="hero__float-text">
-              <strong>₹2.4L Benefit</strong>
-              <span>Agriculture subsidy</span>
+              <strong>₹6,000/yr Benefit</strong>
+              <span>Direct farm support</span>
             </div>
           </div>
 

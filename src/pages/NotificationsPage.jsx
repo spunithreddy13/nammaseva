@@ -28,17 +28,17 @@ const NotificationsPage = () => {
   const [activeFilter, setActiveFilter] = useState('All')
   const navigate = useNavigate()
   const user = getUser()
-  const userEmail = user?.email
+  const isLoggedIn = Boolean(user)
 
   const loadNotifs = React.useCallback(() => {
     setNotifications(getNotifications())
   }, [])
 
   useEffect(() => {
-    if (!userEmail) {
+    if (!isLoggedIn) {
       navigate('/login')
     }
-  }, [userEmail, navigate])
+  }, [isLoggedIn, navigate])
 
   const handleNotifClick = (notif) => {
     if (!notif.read) {
