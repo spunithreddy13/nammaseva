@@ -344,10 +344,10 @@ export const SCHEMES = [
     category: 'Education', categoryColor: '#4F46E5', categoryIcon: '🎓',
     benefit: '100% Loan Interest Subsidy', benefitBreakdown: 'Full interest subsidy during study moratorium period',
     benefitType: 'Education Loan Interest Subsidy',
-    description: 'Dr. Ambedkar Central Sector Scheme provides 100% interest subsidy during the moratorium period on educational loans for EWS/OBC students pursuing approved courses at recognized institutions, processed via Canara Bank CSIS Nodal Portal.',
+    description: 'Dr. Ambedkar Central Sector Scheme provides 100% interest subsidy during the moratorium period on educational loans for EWS/OBC students pursuing approved courses at recognized institutions, processed via JanSamarth / Canara Bank Nodal Portal.',
     officialUrl: 'https://socialjustice.gov.in',
-    directApplyUrl: 'https://csis.canarabank.bank.in/ACSIS/default.aspx',
-    directApplyLabel: 'Canara Bank Ambedkar CSIS Nodal Portal',
+    directApplyUrl: 'https://www.jansamarth.in/education-loan-scheme',
+    directApplyLabel: 'JanSamarth Education Loan Subsidy Portal',
     deadline: '2025-09-30', deadlineDays: 90,
     tags: ['General', 'EWS', 'OBC', 'Education Loan Subsidy'],
     eligibilityCriteria: [
@@ -362,7 +362,7 @@ export const SCHEMES = [
       { id: 'd4', label: 'Institution Bonafide / Fee Receipt', required: true },
     ],
     applySteps: [
-      { step: 1, title: 'Visit Canara Bank CSIS Nodal Portal', desc: 'Go to canarabankcsis.in/ACSIS/ or contact your education loan bank branch.' },
+      { step: 1, title: 'Visit JanSamarth Education Loan Portal', desc: 'Go to jansamarth.in/education-loan-scheme or contact your education loan bank branch.' },
       { step: 2, title: 'Submit Income & Loan Documents', desc: 'Upload valid EWS/OBC Income Certificate issued by Tehsildar / Revenue Officer.' },
       { step: 3, title: 'Nodal Bank Verification', desc: 'Bank verifies enrollment and credits interest subsidy directly to your loan account.' },
     ],
